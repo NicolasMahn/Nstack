@@ -78,7 +78,9 @@ A capable frontier agent (Fable or Opus) steers Kimi and does not write the text
 - **Check every line for truth.** Kimi writes claims that sound right and are not.
 - **Show the takes as Kimi wrote them.** Name what is false or missing next to them. Change only what is false, and do not smooth the rest into your own voice.
 
-Reach it with `delegate_task`, provider `pi`, and tell it to write only: no commands, no files. Use `openrouter/moonshotai/kimi-k2-0905`, and stay on K2 until Nicolas asks for another Kimi.
+Reach it with `delegate_task`, provider `pi`, and tell it to write only: no commands, no files. Use `openrouter/moonshotai/kimi-k2-0905`. This exact version is the one: Nicolas finds it very good at this kind of writing and the newer Kimi models (K2.5, K2.6, K3, the Thinking variant) not. Do not move to a newer one because it is newer, and do not offer to.
+
+Keep the brief lean. Give it the text to improve, one model text for the tone, and the task in a sentence or two. A long brief with a persona and a list of options steers it away from what was asked: told it was free in perspective, it wrote in the first person where a third-person documentary was wanted.
 
 ## Google's web tools
 
