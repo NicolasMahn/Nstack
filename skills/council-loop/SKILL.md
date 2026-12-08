@@ -13,11 +13,11 @@ The point is a more correct change, not a bigger one. Make the smallest changes 
 
 Use the members Nicolas names. Otherwise:
 
-- **Sol**, the newest `gpt-*-sol` on Codex, effort `xhigh`. It finds bugs and broken callers.
+- **Sol**, `gpt-6.1-sol` on Codex, effort `xhigh`. It finds bugs and broken callers. Pinned to 6.1 on purpose: `gpt-6.2-sol` chases synthetic edge cases and stretches reviews into bloat loops. Do not move to 6.2 or a newer Sol until Nicolas says to.
 - **Opus**, the newest `claude-opus-*` on Claude, effort `xhigh`. It judges design, scope, and taste.
 - **Neon**, the newest `gemini-*-neon` on Antigravity, `thought_level` `high`. A second bug finder, from a third company.
 
-Members from different companies is the point: each catches what the others' training misses. "sol loop" means Sol alone. Look up the model IDs with `orchestrator_capabilities` (add `search` for models it leaves out). Never hard-code an ID. If you are one of the named models yourself, a fresh delegate of the same model still counts, because it does not share your context.
+Members from different companies is the point: each catches what the others' training misses. "sol loop" means Sol alone. Look up the unpinned model IDs with `orchestrator_capabilities` (add `search` for models it leaves out) rather than guessing them from memory, and confirm `gpt-6.1-sol` is still listed. If you are one of the named models yourself, a fresh delegate of the same model still counts, because it does not share your context.
 
 If a member cannot run, say so. Do not swap in another model. If Codex or Antigravity is out of usage, run with the members that remain and say in the report who did not review.
 
@@ -46,8 +46,8 @@ Intent: <intent>  Out of scope: <scope>  Checks: <results>
 See: git diff <base> [-- <paths>]; git status --short (read untracked files).
 Read the surrounding code. Find bugs, broken callers, and mismatches with the intent.
 Skip style unless it hides a bug. Hold to the smallest change: flag code, tests,
-or guards the intent does not need. Other paths, rare cases, small performance
-costs, and extra compatibility are nits.
+or guards the intent does not need. Other paths, rare cases, contrived or malformed
+inputs real callers won't hit, small performance costs, and extra compatibility are nits.
 blocker = the intended case is wrong. should = a real bug callers will hit, within the intent. nit = the rest.
 Reply:
 VERDICT: APPROVE or CHANGES
@@ -61,7 +61,7 @@ Do not edit files a member is still reviewing. Do not poll. End your turn and le
 
 ## Answer the findings
 
-Check each finding and its severity yourself. Another path, a rare case, or a small cost is a nit, whatever label it came with.
+Check each finding and its severity yourself. Another path, a rare case, a contrived or malformed input real callers won't hit, or a small cost is a nit, whatever label it came with.
 
 - **Agree:** make the smallest fix. Prefer deleting or narrowing code over a new lock, cache, helper, or option. Add one focused test that fails without the fix, if the intent needs it.
 - **Disagree:** say why, with evidence: file and line, a test, command output.
@@ -75,7 +75,7 @@ Keep a ledger: id, member, severity, outcome. After answering, rerun the checks 
 
 Start one only if budget remains and a blocker or should is open, or behavior code changed since the approvals. Send each member the round 1 brief, the ledger (`fixed:`, `disagree:`, `declined:`, with evidence), the same base diff, and what changed since their last round. Ask them to look only at open ids and changed code, and to mark each old id `resolved` or `still open: <reason>`.
 
-Budget: 3 rounds. Extend to 5 only for security, permissions, auth, data loss, or concurrency while a blocker or should stays open with evidence, or when Nicolas asks. Stop early when a round returns only nits. Declined nits and comment, doc, or format fixes need no new round.
+Budget: 3 rounds total, including any confirmation check on a single member. Extend to 5 only for security, permissions, auth, data loss, or concurrency while a blocker or should stays open with evidence, or when Nicolas asks. Stop early when a round returns only nits. Declined nits and comment, doc, or format fixes need no new round.
 
 ## Done
 
@@ -90,7 +90,7 @@ Council review: 2 rounds.
 
 | Member | Round 1 | Round 2 |
 | --- | --- | --- |
-| GPT-6.2 Sol | 7/10 | 9/10 |
+| GPT-6.1 Sol | 7/10 | 9/10 |
 | Claude Opus 5.5 | 8/10 | 10/10 |
 ```
 

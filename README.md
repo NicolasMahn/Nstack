@@ -2,7 +2,7 @@
 
 **Agent skills for getting work finished without watching it.** You say "finalize feature" and walk away. The agent tests the change, has two models from two companies review it, and merges it. It stops for you only when there is something a person should decide.
 
-Works in Claude Code and Codex, and uses [T3 Code](https://github.com/pingdotgg/t3code) features where they exist. Largely inspired by [tstack](https://github.com/t3dotgg/tstack) by Theo Browne.
+Works in Claude Code, Codex and Antigravity, and uses [T3 Code](https://github.com/pingdotgg/t3code) features where they exist. Largely inspired by [tstack](https://github.com/t3dotgg/tstack) by Theo Browne.
 
 ## Skills
 
@@ -49,8 +49,9 @@ A fix ends quietly: merged, branch deleted, thread closed. A held addition ends 
 
 ```bash
 git clone https://github.com/NicolasMahn/Nstack
-cp -R Nstack/skills/* ~/.claude/skills/   # Claude Code
-cp -R Nstack/skills/* ~/.agents/skills/   # Codex
+cp -R Nstack/skills/* ~/.claude/skills/        # Claude Code
+cp -R Nstack/skills/* ~/.agents/skills/        # Codex
+cp -R Nstack/skills/* ~/.gemini/config/skills/ # Antigravity
 ```
 
 You need an authenticated [GitHub CLI](https://cli.github.com). `council-loop` needs a harness that can run a model from another provider as a subagent. T3 Code does this with `delegate_task`.
@@ -59,7 +60,7 @@ You need an authenticated [GitHub CLI](https://cli.github.com). `council-loop` n
 
 The skills are written for me. They say "Nicolas" and name the models I trust, Sol and Opus. Change both. `agent-orchestrator` holds my own scores for the models and points at my [local model gateway](https://github.com/NicolasMahn/local_llm). Put in yours.
 
-[AGENTS.md](AGENTS.md) is the instruction file every agent on my machine reads. It is here as an example, not as something to install. So do not run `install.sh` unless you want my whole setup: it links `AGENTS.md`, the skills, and the tools in `bin/` into the places Claude Code and Codex read, and that makes my instructions yours.
+[AGENTS.md](AGENTS.md) is the instruction file every agent on my machine reads. It is here as an example, not as something to install. So do not run `install.sh` unless you want my whole setup: it links `AGENTS.md`, the skills, and the tools in `bin/` into the places Claude Code, Codex and Antigravity read, and that makes my instructions yours.
 
 `hetzner` reads the API token from `~/.config/hetzner/api-token` and the account's private details from `~/.config/hetzner/account.env`. `agent-orchestrator` reads the address and key of the local model gateway from `~/.config/local-llm/account.env`. Nothing private is in this repo.
 
