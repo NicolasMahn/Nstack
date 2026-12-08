@@ -1,7 +1,8 @@
 #!/bin/sh
-# Links this repo into the places Claude Code and Codex look, so both read the
-# same files. Safe to run again: existing links are refreshed, and a real file
-# in the way is kept as <name>.bak-<date> rather than overwritten.
+# Links this repo into the places Claude Code, Codex and Antigravity look, so
+# all three read the same files. Safe to run again: existing links are
+# refreshed, and a real file in the way is kept as <name>.bak-<date> rather
+# than overwritten.
 set -eu
 
 repo=$(cd "$(dirname "$0")" && pwd)
@@ -18,17 +19,21 @@ link() {
 
 link "$repo/AGENTS.md" "$HOME/.claude/CLAUDE.md"
 link "$repo/AGENTS.md" "$HOME/.codex/AGENTS.md"
+# Antigravity and T3 Code's Antigravity bridge both read ~/.gemini/GEMINI.md.
+link "$repo/AGENTS.md" "$HOME/.gemini/GEMINI.md"
 
 for skill in "$repo"/skills/*/; do
   name=$(basename "$skill")
   link "$repo/skills/$name" "$HOME/.claude/skills/$name"
   # Codex and Cursor both read ~/.agents/skills.
   link "$repo/skills/$name" "$HOME/.agents/skills/$name"
+  # Antigravity App, CLI, IDE and ACP share ~/.gemini/config/skills.
+  link "$repo/skills/$name" "$HOME/.gemini/config/skills/$name"
 done
 
 # A skill deleted from this repo leaves a dead link behind. Remove only links
 # that point into this repo, so skills installed from elsewhere stay untouched.
-for path in "$HOME"/.claude/skills/* "$HOME"/.agents/skills/*; do
+for path in "$HOME"/.claude/skills/* "$HOME"/.agents/skills/* "$HOME"/.gemini/config/skills/*; do
   if [ -L "$path" ] && [ ! -e "$path" ]; then
     case $(readlink "$path") in
       "$repo"/skills/*) rm "$path"; echo "removed dead link $path" ;;
