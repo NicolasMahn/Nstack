@@ -13,11 +13,11 @@ The point is a more correct change, not a bigger one. Make the smallest changes 
 
 Use the members Nicolas names. Otherwise:
 
-- **Sol**, `gpt-6.1-sol` on Codex, effort `xhigh`. It finds bugs and broken callers. Pinned to 6.1 on purpose: `gpt-6.2-sol` chases synthetic edge cases and stretches reviews into bloat loops. Do not move to 6.2 or a newer Sol until Nicolas says to.
+- **Astra**, `gpt-6.3-astra` on Codex, effort `xhigh`. It finds bugs and broken callers. Keep this version pinned until Nicolas says to change it.
 - **Opus**, the newest `claude-opus-*` on Claude, effort `xhigh`. It judges design, scope, and taste.
 - **Neon**, the newest `gemini-*-neon` on Antigravity, `thought_level` `high`. A second bug finder, from a third company.
 
-Members from different companies is the point: each catches what the others' training misses. "sol loop" means Sol alone. Look up the unpinned model IDs with `orchestrator_capabilities` (add `search` for models it leaves out) rather than guessing them from memory, and confirm `gpt-6.1-sol` is still listed. If you are one of the named models yourself, a fresh delegate of the same model still counts, because it does not share your context.
+Members from different companies is the point: each catches what the others' training misses. "astra loop" means Astra alone. Look up the unpinned model IDs with `orchestrator_capabilities` (add `search` for models it leaves out) rather than guessing them from memory, and confirm `gpt-6.3-astra` is listed. If you are one of the named models yourself, a fresh delegate of the same model still counts, because it does not share your context.
 
 If a member cannot run, say so. Do not swap in another model. If Codex or Antigravity is out of usage, run with the members that remain and say in the report who did not review.
 
@@ -90,7 +90,7 @@ Council review: 2 rounds.
 
 | Member | Round 1 | Round 2 |
 | --- | --- | --- |
-| GPT-6.1 Sol | 7/10 | 9/10 |
+| GPT-6.3 Astra | 7/10 | 9/10 |
 | Claude Opus 5.5 | 8/10 | 10/10 |
 ```
 
