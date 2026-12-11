@@ -18,11 +18,10 @@ The scores are Nicolas's rough routing signals. Clarity means how easy the model
 | Fable | Claude | 9.5 | 9 | Decisions where the answer is unclear |
 | Neon | Antigravity | 9 | 9.5 | Its exact strengths are still to be discovered |
 | Opus | Claude | 9 | 8.5 | All code generation |
-| Sol | Codex | 8.5 | 5 | Reviews |
 
-For grunt work, use Haiku or Luna. Do not use Astra or Sonnet: Nicolas does not trust Astra's work at the moment, and Sonnet costs too much for what it can do.
+For grunt work, use Haiku or Luna. Use Astra for reviews as specified in `council-loop`; do not use it for other work. Do not use Sonnet: it costs too much for what it can do.
 
-Take the newest version of a model, and look its ID up instead of writing one from memory — except where a skill pins an older version on purpose (`gpt-6.1-sol` in `council-loop`, `kimi-k2-0905` below). Match the effort to the task. Run a review with the `council-loop` skill.
+Take the newest version of a model, and look its ID up instead of writing one from memory — except where a skill pins a specific version on purpose (`gpt-6.3-astra` in `council-loop`, `kimi-k2-0905` below). Match the effort to the task. Run a review with the `council-loop` skill.
 
 ## Reaching a model
 

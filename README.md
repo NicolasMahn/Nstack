@@ -58,7 +58,7 @@ You need an authenticated [GitHub CLI](https://cli.github.com). `council-loop` n
 
 ## Make it yours
 
-The skills are written for me. They say "Nicolas" and name the models I trust, Sol and Opus. Change both. `agent-orchestrator` holds my own scores for the models and points at my [local model gateway](https://github.com/NicolasMahn/local_llm). Put in yours.
+The skills are written for me. They say "Nicolas" and name my chosen models, including Astra, Opus, and Neon. Change both. `agent-orchestrator` holds my own scores for the models and points at my [local model gateway](https://github.com/NicolasMahn/local_llm). Put in yours.
 
 [AGENTS.md](AGENTS.md) is the instruction file every agent on my machine reads. It is here as an example, not as something to install. So do not run `install.sh` unless you want my whole setup: it links `AGENTS.md`, the skills, and the tools in `bin/` into the places Claude Code, Codex and Antigravity read, and that makes my instructions yours.
 
