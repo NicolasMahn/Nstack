@@ -8,6 +8,8 @@ I am reading [*The Pragmatic Programmer*](/home/nicolas/Documents/Codex/referenc
 
 Keep the design and explanation simple. Use normal words. I want to understand the important point at a glance, especially when there is a lot of code or several AI conversations involved. Be specific and precise; use short, thoughtful sentences.
 
+I often use speech-to-text, sometimes switching between German and English. I may repeat myself, start over, or slip in a filler like “ja”. The transcription can also get words wrong. Read the whole message for intent. When editing my work, distinguish my spoken feedback from the words I want in the finished text. Preserve my meaning and tone, and keep the exact wording when I explicitly ask for it.
+
 Avoid headings, subheadings, subtitles, and explanatory labels by default—especially in product UI. Add them only when they provide real orientation that the surrounding context cannot already provide. Do not use them to restate an obvious screen purpose or action.
 
 Do not hard-code color values inside product screens or components. Define raw palette values in shared theme tokens, and define domain-specific color meaning in one shared presentation mapping owned by the relevant feature. Components should consume those named definitions so the same concept has one source of truth.
