@@ -1,9 +1,10 @@
 #!/bin/sh
-# Runs one heavy job at a time across every agent session on this PC.
+# Runs at most two heavy jobs at a time across every agent session on this PC.
 #
 # Sessions cannot see each other. On 2026-12-13 three of them each started a
 # heavy job, and the PC shut off from heat twice. A job started through here
-# waits until the one before it has finished.
+# waits until one of the two slots is free. Two, not one, because one slow
+# job held up everything else for two hours.
 #
 # Usage: heavy <command> [arguments...]
 set -eu
@@ -13,16 +14,41 @@ if [ $# -eq 0 ]; then
   exit 64
 fi
 
-lock=${XDG_RUNTIME_DIR:-/tmp}/heavy.lock
-holder=$lock.holder
+slots=2
+dir=${XDG_RUNTIME_DIR:-/tmp}
 
-# The lock is tied to the open file, so it is released when the job ends, also
-# when the job is killed.
-exec 9>>"$lock"
-if ! flock --nonblock 9; then
-  echo "heavy: waiting for another heavy job to finish: $(cat "$holder" 2>/dev/null || echo unknown)" >&2
-  flock 9
+# The moment before a heavy job is when it pays to see what else is running.
+if command -v busy >/dev/null; then
+  {
+    echo "heavy: this is running on the PC. Close what you started and no longer need."
+    echo "heavy: if something big looks unused and is not yours, ask Nicolas whether to close it."
+    busy || true
+  } >&2
 fi
-echo "$* (since $(date +%FT%T), in $PWD)" >"$holder"
 
-exec nice -n 10 "$@"
+# A lock is tied to the open file, so the slot is free again when this script
+# ends, also when it is killed.
+told=
+while :; do
+  for slot in $(seq "$slots"); do
+    exec 9>>"$dir/heavy.$slot.lock"
+    if flock --nonblock 9; then
+      break 2
+    fi
+  done
+  if [ -z "$told" ]; then
+    echo "heavy: waiting for one of these to finish:" >&2
+    cat "$dir"/heavy.[0-9]*.holder >&2 2>/dev/null || true
+    told=yes
+  fi
+  sleep 2
+done
+echo "$* (since $(date +%FT%T), in $PWD)" >"$dir/heavy.$slot.holder"
+
+# The job runs without the lock's file open. Otherwise an emulator or daemon
+# it leaves behind would keep the slot for as long as it lives. A background
+# job loses its input unless it is handed over, which is what 3 is for.
+{ nice -n 10 "$@" <&3 3<&- 9>&- & } 3<&0
+job=$!
+trap 'kill "$job" 2>/dev/null' TERM INT HUP
+wait "$job"

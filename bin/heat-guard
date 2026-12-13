@@ -10,9 +10,10 @@ It climbs one step at a time, and only when the step before was not enough:
 
   power saver   hold the power-saver profile; everything keeps running, slower
   CPU cap       also cap the CPU time of everything agents and local models
-                run, and halve the cap for as long as it stays hot
+                run, and tighten the cap for as long as it stays hot
 
-Each step is undone once the CPU has cooled.
+Each step is undone once the CPU has cooled. Choosing a power profile by hand
+overrules the guard: it lets go of everything and stays out for ten minutes.
 
 Usage:
   heat-guard          run the guard (the heat-guard user service does this)
@@ -30,8 +31,10 @@ from statistics import mean
 # Steps: 0 is normal, 1 is power saver, each one after that is the next cap.
 NORMAL, SAVER = 0, 1
 # Per slice, of 3200% on this 32-thread CPU. Measured in power saver with all
-# threads busy: no cap 98 °C, 1600% 69 °C, 800% 50 °C, 400% 38 °C.
-QUOTAS = ("1600%", "800%", "400%")
+# threads busy: no cap 99 °C at 58 W, 2400% 100 °C, 2000% 84 °C at 47 W,
+# 1600% 69 °C at 37 W, 800% 50 °C, 400% 38 °C. The first cap is the loosest
+# one that stays under HOT, so a long job loses as little as possible.
+QUOTAS = ("2000%", "1600%", "800%", "400%")
 LAST = SAVER + len(QUOTAS)
 
 # The user slices that hold agent sessions, the jobs they start, and the model
@@ -50,13 +53,13 @@ COOL = 60  # °C
 HEAVY_WINDOW = 30  # hot and heavy for this long turns power saver on
 HOT_WINDOW = 10  # still hot for this long takes the next step, after as long to settle
 COOL_WINDOW = 30
-# How long a step stays at least. Without it, a job that outlasts the
-# cool-down would flip the machine back and forth all day.
-SAVER_HOLD = 300
-CAP_HOLD = 120
+# How long a step stays at least, so a job with short pauses does not flip the
+# machine back and forth every few seconds.
+HOLD = 60
+# How long the guard stays out after a power profile was chosen by hand.
+ASIDE = 600
 
 PROFILES = ("org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles")
-PREFERENCE = Path("/sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference")
 ENERGY = Path("/sys/class/powercap/intel-rapl:0/energy_uj")  # the whole chip, also on AMD
 
 
@@ -77,10 +80,11 @@ def next_level(level, seconds_on_level, temps, watts):
         heavy = not watts or over(watts, HEAVY, HEAVY_WINDOW)
         return SAVER if heavy and over(temps, HOT, HEAVY_WINDOW) else NORMAL
 
-    if level < LAST and seconds_on_level >= HOT_WINDOW and over(temps, HOT, HOT_WINDOW):
+    # A step gets one window to take effect before it is judged on the next.
+    if level < LAST and seconds_on_level >= 2 * HOT_WINDOW and over(temps, HOT, HOT_WINDOW):
         return level + 1
     cooled = len(temps) >= COOL_WINDOW and mean(temps[-COOL_WINDOW:]) <= COOL
-    if cooled and seconds_on_level >= (SAVER_HOLD if level == SAVER else CAP_HOLD):
+    if cooled and seconds_on_level >= HOLD:
         return level - 1
     return level
 
@@ -120,8 +124,8 @@ class PowerSaver:
 
     A hold sits on top of the profile chosen in GNOME and is gone when this
     process is, so the guard never has to remember what to switch back to.
-    Choosing a profile by hand drops every hold, so keep() is called each
-    second while a hold is wanted.
+    Choosing a profile by hand drops every hold. That is how Nicolas overrules
+    the guard, so it is noticed and respected, not undone.
     """
 
     def __init__(self):
@@ -130,23 +134,32 @@ class PowerSaver:
         self.bus = Gio.bus_get_sync(Gio.BusType.SYSTEM)
         self.cookie = None
 
-    def _call(self, method, arguments, reply=None):
-        return self.bus.call_sync(PROFILES[0], PROFILES[1], PROFILES[0], method, arguments,
+    def _call(self, method, arguments, reply=None, interface=PROFILES[0]):
+        return self.bus.call_sync(PROFILES[0], PROFILES[1], interface, method, arguments,
                                   reply and self.glib.VariantType(reply), 0, -1, None)
 
-    def keep(self):
-        """True when power saver is on, taking the hold again if it was dropped."""
-        if PREFERENCE.read_text().strip() == "power":
-            return True
-        self.release()
-        try:
-            reply = self._call("HoldProfile",
-                               self.glib.Variant("(sss)", ("power-saver", "The CPU is too hot", "heat-guard")),
-                               "(u)")
-        except self.glib.Error:
-            return False
-        self.cookie = reply.unpack()[0]
+    def take(self):
+        """True when the hold is in place."""
+        if self.cookie is None:
+            try:
+                reply = self._call("HoldProfile",
+                                   self.glib.Variant("(sss)", ("power-saver", "The CPU is too hot", "heat-guard")),
+                                   "(u)")
+            except self.glib.Error:
+                return False
+            self.cookie = reply.unpack()[0]
         return True
+
+    def overruled(self):
+        """True when the hold was taken and another profile has been chosen since."""
+        if self.cookie is None:
+            return False
+        try:
+            reply = self._call("Get", self.glib.Variant("(ss)", (PROFILES[0], "ActiveProfile")), "(v)",
+                               interface="org.freedesktop.DBus.Properties")
+        except self.glib.Error:
+            return False  # the service is restarting; ask again next second
+        return reply.unpack()[0] != "power-saver"
 
     def release(self):
         if self.cookie is None:
@@ -162,7 +175,7 @@ def apply(level, saver):
     """Put the machine on a step. Returns the step it actually reached."""
     if level == NORMAL:
         saver.release()
-    elif not saver.keep() and level == SAVER:
+    elif not saver.take() and level == SAVER:
         print("cannot hold power saver, capping the CPU instead", flush=True)
         level = SAVER + 1
     set_quota(QUOTAS[level - SAVER - 1] if level > SAVER else "")
@@ -180,7 +193,7 @@ def guard():
     temps, watts = deque(maxlen=60), deque(maxlen=60)
     level, since = NORMAL, time.monotonic()
     energy, measured = joules(), since
-    report_at, told_at = since + 60, 0
+    report_at, told_at, aside_until = since + 60, 0, 0
     set_quota("")  # a guard that died while capping leaves its cap behind
     print(f"watching {path}", flush=True)
 
@@ -195,24 +208,31 @@ def guard():
             measured = now
 
             wanted = next_level(level, now - since, list(temps), list(watts))
-            if wanted != level:
+            if level != NORMAL and saver.overruled():
+                apply(NORMAL, saver)
+                level, since, aside_until = NORMAL, now, now + ASIDE
+                print(f"a power profile was chosen by hand at {temps[-1]:.0f} °C: "
+                      f"standing aside for {ASIDE // 60} minutes", flush=True)
+                notify("normal", f"You chose a power profile, so the guard stays out for {ASIDE // 60} minutes.")
+            elif now < aside_until:
+                pass
+            elif wanted != level:
                 reached = apply(wanted, saver)
                 print(f"{name(level)} -> {name(reached)} at {temps[-1]:.0f} °C", flush=True)
                 if reached == LAST:
                     notify("critical", f"The CPU is at {temps[-1]:.0f} °C at the lowest CPU cap. "
                                        "Check the fan and the vents.")
                 elif reached > level and now - told_at > 600:
-                    notify("normal", f"The CPU stayed at {temps[-1]:.0f} °C under heavy load. "
-                                     "Power saver is on until it has cooled.")
+                    notify("normal", f"The CPU stayed at {temps[-1]:.0f} °C under heavy load. Power saver is on "
+                                     "until it has cooled. Choose a power profile to overrule this.")
                     told_at = now
                 level, since = reached, now
-            elif level >= SAVER:
-                saver.keep()
 
             # One line a minute, so the journal shows the run-up to a shutdown.
             if now >= report_at:
                 power = f"{mean(watts):.0f} W, " if watts else ""
-                print(f"{mean(temps):.0f} °C mean, {max(temps):.0f} °C max, {power}{name(level)}", flush=True)
+                doing = "standing aside" if now < aside_until else name(level)
+                print(f"{mean(temps):.0f} °C mean, {max(temps):.0f} °C max, {power}{doing}", flush=True)
                 report_at = now + 60
     finally:
         saver.release()
@@ -235,7 +255,7 @@ def status():
                               "--grep", "Previous system reset reason"],
                              capture_output=True, text=True).stdout
     if "thermal" in reasons:
-        print("Last restart: HEAT SHUTDOWN. Find out what was running before starting heavy work again.")
+        print("Last restart: heat shutdown")
     else:
         print("Last restart: not a heat shutdown")
 

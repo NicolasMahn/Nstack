@@ -31,16 +31,17 @@ class NextLevel(unittest.TestCase):
         self.assertEqual(guard.next_level(NORMAL, LONG, HOT, []), SAVER)
 
     def test_power_saver_gets_time_to_work_before_the_cap(self):
-        self.assertEqual(guard.next_level(SAVER, 5, HOT, HEAVY), SAVER)
-        self.assertEqual(guard.next_level(SAVER, 10, HOT, HEAVY), FIRST_CAP)
+        self.assertEqual(guard.next_level(SAVER, 19, HOT, HEAVY), SAVER)
+        self.assertEqual(guard.next_level(SAVER, 20, HOT, HEAVY), FIRST_CAP)
 
     def test_the_cap_tightens_one_step_at_a_time_and_stops_at_the_last(self):
-        self.assertEqual(guard.next_level(FIRST_CAP, 10, HOT, HEAVY), FIRST_CAP + 1)
+        self.assertEqual(guard.next_level(FIRST_CAP, 20, HOT, HEAVY), FIRST_CAP + 1)
         self.assertEqual(guard.next_level(LAST, LONG, HOT, HEAVY), LAST)
 
-    def test_a_step_is_held_even_when_cool(self):
-        self.assertEqual(guard.next_level(SAVER, 60, COOL, LIGHT), SAVER)
-        self.assertEqual(guard.next_level(FIRST_CAP, 60, COOL, LIGHT), FIRST_CAP)
+    def test_a_step_is_held_for_a_minute_even_when_cool(self):
+        self.assertEqual(guard.next_level(SAVER, 59, COOL, LIGHT), SAVER)
+        self.assertEqual(guard.next_level(FIRST_CAP, 59, COOL, LIGHT), FIRST_CAP)
+        self.assertEqual(guard.next_level(SAVER, 60, COOL, LIGHT), NORMAL)
 
     def test_a_long_job_that_keeps_the_cpu_warm_keeps_its_step(self):
         self.assertEqual(guard.next_level(FIRST_CAP, LONG, WARM, HEAVY), FIRST_CAP)

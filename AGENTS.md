@@ -30,15 +30,21 @@ Use ISO 8601 for dates and times.
 
 Manage git and GitHub as you see fit: branch, commit, push, pull, and open pull requests. To merge, use the `finalize-feature` skill.
 
-# Heavy jobs
+# Sharing this PC
 
-This PC shuts itself off when it gets too hot. It did so twice on 2026-12-13, while three sessions ran a video render and two Android test suites at the same time. You cannot see what other sessions are running, so do not judge the load yourself.
+Several agent sessions and I use this PC at the same time, and no session can see what the others started. On 2026-12-13 three sessions each ran a heavy job next to an emulator nobody was using, and the PC shut itself off from heat, twice.
 
-Start every heavy job with `heavy <command>`: a render, an emulator test suite, a full build, a benchmark, anything that keeps several cores busy for more than a minute. It runs one heavy job at a time across all sessions, and yours waits its turn. Keep the job attached to `heavy`. Do not detach it (`systemd-run`, `nohup`, `&`) to skip the queue.
+Run `busy` to see what is using the PC: every program, container and app that holds real memory or CPU time, how long it has been running, and where it was started. Look at it before you start something big.
 
-The `heat-guard` service turns on power saver and caps CPU time when the PC runs hot under heavy load, so a job can get slower partway through. Leave it that way. Do not stop the guard, change the power profile, or move a job out of its reach.
+Close what you started as soon as you no longer need it: an emulator, a container, a dev server, a build daemon. If something big looks unused and is not yours, such as an emulator, a container or a game, tell me what it is and ask whether to close it. That question helps me. "May I continue with heavy work?" does not.
 
-After a restart you did not expect, run `heat-guard status` before starting heavy work again. If it reports a heat shutdown, tell me and leave heavy work stopped until I answer.
+For Android work, use my phone when it is plugged in (`adb devices`). Start an emulator only when the phone is missing or the test needs a different device, and close it when the test is done.
+
+Start a heavy job with `heavy <command>`: a render, an emulator test suite, a full build, a benchmark, anything that keeps most cores busy for minutes. It shows `busy` first. Two heavy jobs run at a time across all sessions, and the next one waits its turn. Keep the job attached to `heavy`. Do not detach it (`systemd-run`, `nohup`, `&`) to skip the queue.
+
+Run your work at full speed. Heat is the job of the `heat-guard` service, not yours. Do not watch the CPU temperature, and do not slow your own jobs down with `cpulimit`, `taskset`, fewer workers or pauses. 98 °C is normal on this chip, even with one busy thread. When the PC is hot under heavy load, the guard slows everything down by itself and lets go once it has cooled. Leave the guard running and leave the power profile alone.
+
+After a restart you did not expect, run `heat-guard status`, tell me what it says, and carry on.
 
 # Shared agent setup
 
