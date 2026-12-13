@@ -3,13 +3,22 @@
 
 Sessions cannot see each other. On 2026-12-13 three of them each started a
 heavy job, and the PC shut off from heat twice. A job started through here
-says how many threads it keeps busy, and starts when that many are free.
-What is free is decided by what other jobs reserved and by what the PC is
-doing anyway, so a browser or a local model counts without being named here.
+says how many threads it keeps busy and for how long, and starts if that many
+are free. What is free is decided by what other jobs reserved and by what the
+PC is doing anyway, so a browser or a local model counts without being named.
+
+A reservation is a claim ahead of use, so it must not outlive the need. It
+ends with its job or when its time is up, whichever comes first, and its
+session can shrink it or give it back. A job whose time is up runs on and
+counts by the CPU it really uses, like everything else.
 
 Usage:
-  heavy [--threads N] <command> [arguments...]   N defaults to half the PC
-  heavy --list                                   what is reserved right now
+  heavy [--threads N] [--minutes M] [--wait] <command> [arguments...]
+        N defaults to half the PC, M to 30 and is at most 480.
+        Without --wait, a job that does not fit is not started (exit 75).
+  heavy --change ID [--threads N] [--minutes M]
+        Shrink, give back (--threads 0) or extend a running reservation.
+  heavy --list
 """
 
 import argparse
@@ -24,7 +33,9 @@ from contextlib import contextmanager
 from pathlib import Path
 
 TOTAL = os.cpu_count()
-REGISTRY = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "heavy"
+MINUTES, MOST_MINUTES = 30, 480
+DOES_NOT_FIT = 75  # EX_TEMPFAIL: try again later
+REGISTRY = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "heavy-reservations"
 
 
 def fits(wanted, reserved, busy, total=TOTAL):
@@ -37,6 +48,10 @@ def fits(wanted, reserved, busy, total=TOTAL):
     video ends.
     """
     return reserved == 0 or wanted <= total - max(reserved, busy)
+
+
+def reserved(jobs, now):
+    return sum(job["threads"] for job in jobs if job["until"] > now)
 
 
 def busy_threads(seconds=1):
@@ -72,35 +87,65 @@ def registry():
         yield jobs
 
 
-def describe(jobs):
-    return [f"  {job['threads']:>2} threads  {job['command']}  (since {job['since']}, in {job['where']})"
-            for job in jobs]
+def describe(jobs, now):
+    lines = []
+    for job in sorted(jobs, key=lambda job: job["id"]):
+        left = (job["until"] - now) / 60
+        claim = f"{job['threads']:>2} threads for {left:.0f} more min" if left > 0 else "time is up, counts by use"
+        session = f", session {job['session']}" if job["session"] else ""
+        lines.append(f"  id {job['id']}  {claim}  {job['command']}  (in {job['where']}{session})")
+    return lines
 
 
-def reserve(threads, command):
-    """Wait until the job fits, then return its reservation: an open, locked file."""
+def reserve(threads, minutes, command, wait):
+    """The job's reservation, an open and locked file, or None when it does not fit and may not wait."""
     told = False
     while True:
         busy = busy_threads()
         with registry() as jobs:
-            reserved = sum(job["threads"] for job in jobs)
-            if fits(threads, reserved, busy):
+            now = time.time()
+            taken = reserved(jobs, now)
+            if fits(threads, taken, busy):
                 mine = open(REGISTRY / f"{os.getpid()}.json", "w")
                 fcntl.flock(mine, fcntl.LOCK_EX)
-                json.dump({"threads": threads, "command": " ".join(command)[:120],
-                           "since": time.strftime("%H:%M"), "where": os.getcwd()}, mine)
+                json.dump({"id": os.getpid(), "threads": threads, "until": now + 60 * minutes,
+                           "command": " ".join(command)[:120], "where": os.getcwd(),
+                           # Lets another session ask this one whether it still needs the threads.
+                           "session": os.environ.get("T3CODE_THREAD_ID", "")}, mine)
                 mine.flush()
+                print(f"heavy: {threads} threads reserved for {minutes} min, id {os.getpid()}", file=sys.stderr)
                 return mine
         if not told:
-            free = max(TOTAL - round(max(reserved, busy)), 0)
-            lines = [f"heavy: waiting for {threads} threads, {free} of {TOTAL} are free. Reserved:", *describe(jobs)]
-            if busy - reserved >= 1:
-                lines.append(f"  about {busy - reserved:.0f} more are busy without a reservation; `busy` shows what")
+            free = max(TOTAL - round(max(taken, busy)), 0)
+            lines = [f"heavy: {threads} threads do not fit, {free} of {TOTAL} are free. Reserved:",
+                     *describe(jobs, now)]
+            if busy - taken >= 1:
+                lines.append(f"  about {busy - taken:.0f} more are busy without a reservation; `busy` shows what")
             if free:
-                lines.append(f"heavy: to start now, ask for {free} or fewer and size the job to match")
+                lines.append(f"heavy: {free} or fewer would start now, if you size the job to match")
+            if not wait:
+                lines.append("heavy: not started. --wait waits for the threads. If a reservation looks unused, "
+                             "ask its session whether it still needs it.")
             print("\n".join(lines), file=sys.stderr, flush=True)
             told = True
+        if not wait:
+            return None
         time.sleep(2)
+
+
+def change(job_id, threads, minutes):
+    with registry() as jobs:
+        job = next((job for job in jobs if job["id"] == job_id), None)
+        if job is None:
+            sys.exit(f"heavy: no running reservation has id {job_id}")
+        now = time.time()
+        if threads is not None:
+            job["threads"] = threads
+        if minutes is not None:
+            job["until"] = now + 60 * minutes
+        # The job keeps its lock on this file, so it is rewritten in place.
+        (REGISTRY / f"{job_id}.json").write_text(json.dumps(job))
+        print("\n".join(describe([job], now)))
 
 
 def run(command):
@@ -115,21 +160,33 @@ def run(command):
 
 def main():
     parser = argparse.ArgumentParser(prog="heavy", usage=__doc__.split("Usage:")[1].rstrip())
-    parser.add_argument("--threads", type=int, default=TOTAL // 2)
+    parser.add_argument("--threads", type=int)
+    parser.add_argument("--minutes", type=int)
+    parser.add_argument("--wait", action="store_true")
+    parser.add_argument("--change", type=int, metavar="ID")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     options = parser.parse_args()
+    if options.threads is not None and not 0 <= options.threads <= TOTAL:
+        parser.error(f"--threads is 0 to {TOTAL}")
+    if options.minutes is not None and not 1 <= options.minutes <= MOST_MINUTES:
+        parser.error(f"--minutes is 1 to {MOST_MINUTES}")
 
     if options.list:
         with registry() as jobs:
-            reserved = sum(job["threads"] for job in jobs)
-            print(f"Reserved through heavy: {reserved} of {TOTAL} threads")
-            print("\n".join(describe(jobs)), end="\n" if jobs else "")
+            now = time.time()
+            print(f"Reserved through heavy: {reserved(jobs, now)} of {TOTAL} threads")
+            print("\n".join(describe(jobs, now)), end="\n" if jobs else "")
+        return 0
+    if options.change is not None:
+        change(options.change, options.threads, options.minutes)
         return 0
     if not options.command:
         parser.error("no command given")
 
-    mine = reserve(min(max(options.threads, 1), TOTAL), options.command)
+    mine = reserve(options.threads or TOTAL // 2, options.minutes or MINUTES, options.command, options.wait)
+    if mine is None:
+        return DOES_NOT_FIT
     try:
         return run(options.command)
     finally:

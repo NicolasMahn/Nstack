@@ -31,5 +31,15 @@ class Fits(unittest.TestCase):
         self.assertTrue(fits(32, reserved=0, busy=30))
 
 
+class Reserved(unittest.TestCase):
+    def test_a_reservation_stops_counting_when_its_time_is_up(self):
+        jobs = [{"threads": 8, "until": 100}, {"threads": 6, "until": 300}]
+        self.assertEqual(heavy.reserved(jobs, now=50), 14)
+        self.assertEqual(heavy.reserved(jobs, now=200), 6)
+
+    def test_threads_given_back_do_not_count(self):
+        self.assertEqual(heavy.reserved([{"threads": 0, "until": 300}], now=50), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
