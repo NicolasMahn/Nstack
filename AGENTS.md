@@ -42,6 +42,8 @@ If your job does not fit, `heavy` does not start it and says who holds what. Dec
 
 Work that is not heavy needs no reservation. For Android work, use my phone when it is plugged in (`adb devices`): that is not heavy. Start an emulator only when the phone is missing or the test needs a different device, and close it when the test is done.
 
+Before you start a heavy job, look for a way to get the same result with less work, and keep looking while it runs. Run only the tests your change touches. Build only what changed. Reuse a cache or a daemon that is already warm. Render a short or small draft before the full render. Be inventive here. Slowing a job down does not count: a throttled job does the same work and holds the PC longer.
+
 Run `busy` to see what is using the PC and what is reserved. Close what you started as soon as you no longer need it: an emulator, a container, a dev server, a build daemon. Leave alone what is not yours. Something that sits idle takes no CPU, so do not ask me about it. Ask me to close something only when your job cannot run otherwise, for example because memory is short. Do not ask me whether you may start or continue heavy work either. That is what the reservation is for.
 
 Heat is the job of the `heat-guard` service, not yours. Do not watch the CPU temperature, and do not slow a job down because of it. 98 °C is normal on this chip, even with one busy thread. When the PC is hot under heavy load, the guard slows everything down by itself and lets go once it has cooled. Leave the guard running and leave the power profile alone.
