@@ -14,10 +14,10 @@ counts by the CPU it really uses, like everything else.
 
 Usage:
   heavy [--threads N] [--minutes M] [--wait] <command> [arguments...]
-        N defaults to half the PC, M to 30 and is at most 480.
-        Without --wait, a job that does not fit is not started (exit 75).
+        N defaults to half the PC, M to 30, at most 480.
+        A job that does not fit is not started (exit 75); --wait waits.
   heavy --change ID [--threads N] [--minutes M]
-        Shrink, give back (--threads 0) or extend a running reservation.
+        --threads 0 gives the reservation back.
   heavy --list
 """
 
@@ -117,15 +117,10 @@ def reserve(threads, minutes, command, wait):
                 return mine
         if not told:
             free = max(TOTAL - round(max(taken, busy)), 0)
-            lines = [f"heavy: {threads} threads do not fit, {free} of {TOTAL} are free. Reserved:",
-                     *describe(jobs, now)]
+            lines = [f"heavy: {'waiting' if wait else 'not started'}: "
+                     f"{threads} threads wanted, {free} of {TOTAL} free", *describe(jobs, now)]
             if busy - taken >= 1:
-                lines.append(f"  about {busy - taken:.0f} more are busy without a reservation; `busy` shows what")
-            if free:
-                lines.append(f"heavy: {free} or fewer would start now, if you size the job to match")
-            if not wait:
-                lines.append("heavy: not started. --wait waits for the threads. If a reservation looks unused, "
-                             "ask its session whether it still needs it.")
+                lines.append(f"  about {busy - taken:.0f} busy without a reservation")
             print("\n".join(lines), file=sys.stderr, flush=True)
             told = True
         if not wait:

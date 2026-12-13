@@ -32,23 +32,21 @@ Manage git and GitHub as you see fit: branch, commit, push, pull, and open pull 
 
 # Sharing this PC
 
-Several agent sessions and I use this PC at the same time, and no session can see what the others started. On 2026-12-13 three sessions each ran a heavy job next to an emulator nobody was using, and the PC shut itself off from heat, twice.
+Several agent sessions and I use this PC at the same time, and no session sees what the others started. On 2026-12-13 three heavy jobs ran next to an emulator nobody was using, and the PC shut itself off from heat, twice.
 
-Reserve CPU for a heavy job with `heavy --threads N --minutes M <command>`: a render, an emulator, an emulator test suite, a full build, a benchmark, anything that keeps several threads busy for minutes. N is how many of the 32 threads the job keeps busy; without it, 16. M is how long you expect to need them; without it, 30, and at most 480. The job starts if that many threads are free. What other sessions reserved counts, and so does what the PC is doing anyway, such as my browser or a local model. So a render and an emulator do not start on top of each other, even while one of them is still starting. Keep the job attached to `heavy`. Do not detach it (`systemd-run`, `nohup`, `&`) to get around the reservation.
+`heavy --threads N --minutes M <command>` reserves CPU for a heavy job, across all sessions. The PC has 32 threads. The defaults are 16 threads and 30 minutes; the most is 480 minutes. What I am running counts as taken. A job that does not fit is not started, unless `--wait` is given. A job started around `heavy` is invisible to the other sessions.
 
-A reservation ends when its job ends or its time is up, whichever comes first. A job whose time is up runs on and counts only by the CPU it really uses. Keep your reservation true while it lasts: `heavy --change ID --threads N --minutes M` shrinks or extends it, and `--threads 0` gives it back. Give threads back when you can do without them for a while, for example while your emulator sits idle and you work on something else.
+A reservation ends with its job or its time. After that the job counts by the CPU it really uses. `heavy --change ID` shrinks, extends or gives back a reservation. Other sessions plan around the number, so a reservation larger than the need blocks them for nothing.
 
-If your job does not fit, `heavy` does not start it and says who holds what. Decide for yourself: ask for fewer threads and size the job to match, run it again with `--wait`, or, if a reservation looks unused, ask its session whether it still needs it. The session id is in the list; in T3 Code, send that thread one message. Say what you want to run and how many threads you need. When another session asks you this, act first: change your reservation, or close what you no longer need. Then send one reply saying what you freed, or until when you need it. Do not discuss it further.
+`busy` shows what is using the PC and who reserved what. Each reservation carries the T3 thread id of its session, and that thread can be messaged. A message costs the other session a turn.
 
-Work that is not heavy needs no reservation. For Android work, use my phone when it is plugged in (`adb devices`): that is not heavy. Start an emulator only when the phone is missing or the test needs a different device, and close it when the test is done.
+My phone is the Android test device when it is plugged in (`adb devices`). An emulator is a heavy job; the phone is not.
 
-Before you start a heavy job, look for a way to get the same result with less work, and keep looking while it runs. Run only the tests your change touches. Build only what changed. Reuse a cache or a daemon that is already warm. Render a short or small draft before the full render. Be inventive here. Slowing a job down does not count: a throttled job does the same work and holds the PC longer.
+A heavy job delays every other session. Work that is avoided frees the PC. Work that is throttled holds it longer.
 
-Run `busy` to see what is using the PC and what is reserved. Close what you started as soon as you no longer need it: an emulator, a container, a dev server, a build daemon. Leave alone what is not yours. Something that sits idle takes no CPU, so do not ask me about it. Ask me to close something only when your job cannot run otherwise, for example because memory is short. Do not ask me whether you may start or continue heavy work either. That is what the reservation is for.
+The `heat-guard` service handles heat. It slows the whole PC when it is hot under heavy load, and lets go once it has cooled. 98 °C is normal on this chip, even with one busy thread. I choose the power profile myself. `heat-guard status` says whether the last restart was a heat shutdown. I want to hear about one; it is no reason to stop working.
 
-Heat is the job of the `heat-guard` service, not yours. Do not watch the CPU temperature, and do not slow a job down because of it. 98 °C is normal on this chip, even with one busy thread. When the PC is hot under heavy load, the guard slows everything down by itself and lets go once it has cooled. Leave the guard running and leave the power profile alone.
-
-After a restart you did not expect, run `heat-guard status`, tell me what it says, and carry on.
+A question to me stops the session until I answer. Questions about heat, heavy work and idle programs have cost me more time than the shutdowns did. An idle program takes no CPU. What you did not start is mine or another session's, and may be in use even when it looks idle.
 
 # Shared agent setup
 

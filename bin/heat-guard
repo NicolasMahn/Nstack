@@ -249,7 +249,7 @@ def status():
                             "--method", "org.freedesktop.DBus.Properties.Get", PROFILES[0], "ActiveProfileHolds"],
                            capture_output=True, text=True).stdout
     doing = "power saver and a CPU cap" if capped else "power saver" if "heat-guard" in holds else "normal"
-    print(f"Guard {doing if running else 'NOT RUNNING: systemctl --user start heat-guard'}")
+    print(f"Guard {doing if running else 'not running'}")
 
     reasons = subprocess.run(["journalctl", "--dmesg", "--boot", "--output", "cat",
                               "--grep", "Previous system reset reason"],
