@@ -30,6 +30,16 @@ Use ISO 8601 for dates and times.
 
 Manage git and GitHub as you see fit: branch, commit, push, pull, and open pull requests. To merge, use the `finalize-feature` skill.
 
+# Heavy jobs
+
+This PC shuts itself off when it gets too hot. It did so twice on 2026-12-13, while three sessions ran a video render and two Android test suites at the same time. You cannot see what other sessions are running, so do not judge the load yourself.
+
+Start every heavy job with `heavy <command>`: a render, an emulator test suite, a full build, a benchmark, anything that keeps several cores busy for more than a minute. It runs one heavy job at a time across all sessions, and yours waits its turn. Keep the job attached to `heavy`. Do not detach it (`systemd-run`, `nohup`, `&`) to skip the queue.
+
+The `heat-guard` service turns on power saver and caps CPU time when the PC runs hot under heavy load, so a job can get slower partway through. Leave it that way. Do not stop the guard, change the power profile, or move a job out of its reach.
+
+After a restart you did not expect, run `heat-guard status` before starting heavy work again. If it reports a heat shutdown, tell me and leave heavy work stopped until I answer.
+
 # Shared agent setup
 
 Instructions and skills for every agent on this machine live in `~/agents`. Edit them there, commit, and run `~/agents/install.sh` after adding or removing a skill. Secrets never go into a repo: API keys live in `~/.config/<service>/`, website passwords in the GNOME keyring (`secret-tool lookup service <service>-console ...`).

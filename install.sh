@@ -47,3 +47,12 @@ git -C "$repo" config core.hooksPath hooks
 for tool in "$repo"/bin/*; do
   link "$tool" "$HOME/.local/bin/$(basename "$tool")"
 done
+
+# User services run tools from bin/, so they come after the tools.
+for unit in "$repo"/systemd/*.service; do
+  link "$unit" "$HOME/.config/systemd/user/$(basename "$unit")"
+done
+systemctl --user daemon-reload
+for unit in "$repo"/systemd/*.service; do
+  systemctl --user enable --now "$(basename "$unit")"
+done

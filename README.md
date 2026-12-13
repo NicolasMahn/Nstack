@@ -60,7 +60,7 @@ You need an authenticated [GitHub CLI](https://cli.github.com). `council-loop` n
 
 The skills are written for me. They say "Nicolas" and name my chosen models, including Astra, Opus, and Neon. Change both. `agent-orchestrator` holds my own scores for the models and points at my [local model gateway](https://github.com/NicolasMahn/local_llm). Put in yours.
 
-[AGENTS.md](AGENTS.md) is the instruction file every agent on my machine reads. It is here as an example, not as something to install. So do not run `install.sh` unless you want my whole setup: it links `AGENTS.md`, the skills, and the tools in `bin/` into the places Claude Code, Codex and Antigravity read, and that makes my instructions yours.
+[AGENTS.md](AGENTS.md) is the instruction file every agent on my machine reads. It is here as an example, not as something to install. So do not run `install.sh` unless you want my whole setup: it links `AGENTS.md`, the skills, and the tools in `bin/` into the places Claude Code, Codex and Antigravity read, and that makes my instructions yours. It also starts the user services in `systemd/`, which are written for my PC.
 
 `hetzner` reads the API token from `~/.config/hetzner/api-token` and the account's private details from `~/.config/hetzner/account.env`. `agent-orchestrator` reads the address and key of the local model gateway from `~/.config/local-llm/account.env`. Nothing private is in this repo.
 

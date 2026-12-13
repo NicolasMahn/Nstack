@@ -1,0 +1,12 @@
+[Unit]
+Description=Heat guard: slows the PC down before the firmware shuts it off
+
+[Service]
+ExecStart=%h/.local/bin/heat-guard
+Restart=always
+RestartSec=2
+# Outside the slices the guard caps, so its own cap never slows it down.
+Slice=session.slice
+
+[Install]
+WantedBy=default.target

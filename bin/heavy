@@ -1,0 +1,28 @@
+#!/bin/sh
+# Runs one heavy job at a time across every agent session on this PC.
+#
+# Sessions cannot see each other. On 2026-12-13 three of them each started a
+# heavy job, and the PC shut off from heat twice. A job started through here
+# waits until the one before it has finished.
+#
+# Usage: heavy <command> [arguments...]
+set -eu
+
+if [ $# -eq 0 ]; then
+  echo "usage: heavy <command> [arguments...]" >&2
+  exit 64
+fi
+
+lock=${XDG_RUNTIME_DIR:-/tmp}/heavy.lock
+holder=$lock.holder
+
+# The lock is tied to the open file, so it is released when the job ends, also
+# when the job is killed.
+exec 9>>"$lock"
+if ! flock --nonblock 9; then
+  echo "heavy: waiting for another heavy job to finish: $(cat "$holder" 2>/dev/null || echo unknown)" >&2
+  flock 9
+fi
+echo "$* (since $(date +%FT%T), in $PWD)" >"$holder"
+
+exec nice -n 10 "$@"
