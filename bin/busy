@@ -4,7 +4,8 @@
 No agent session can see what the others started. On 2026-12-13 an emulator
 nobody was using sat next to three heavy jobs, and nobody knew. This lists
 every program, container and app that holds real memory or CPU time, how long
-it has been running, and where it was started.
+it has been running, and where it was started. Below that it lists the
+threads sessions have reserved through `heavy`.
 
 Usage: busy
 """
@@ -12,6 +13,7 @@ Usage: busy
 import os
 import re
 import subprocess
+import sys
 import time
 from collections import defaultdict
 from pathlib import Path
@@ -129,12 +131,12 @@ def main():
     busy = sum(row[1] for row in rows) / 100
     print(f"Memory: {total - free:.0f} of {total:.0f} GiB in use. "
           f"CPU: about {busy:.0f} of {os.cpu_count()} threads busy.")
-    if not rows:
-        print("Nothing big is running.")
-        return
-    print(f"{'MEMORY':>8} {'CPU':>6}  {'RUNNING':<11}  WHAT")
+    if rows:
+        print(f"{'MEMORY':>8} {'CPU':>6}  {'RUNNING':<11}  WHAT")
     for memory, cpu, running, what, who in sorted(rows, reverse=True):
         print(f"{memory:6.1f} G {cpu:5.0f}%  {running:<11}  {what}" + (f"  ({who})" if who else ""))
+    sys.stdout.flush()
+    subprocess.run(["heavy", "--list"], check=False)  # what sessions reserved for jobs that may still be starting
 
 
 if __name__ == "__main__":

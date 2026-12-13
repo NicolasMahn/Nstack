@@ -1,54 +1,140 @@
-#!/bin/sh
-# Runs at most two heavy jobs at a time across every agent session on this PC.
-#
-# Sessions cannot see each other. On 2026-12-13 three of them each started a
-# heavy job, and the PC shut off from heat twice. A job started through here
-# waits until one of the two slots is free. Two, not one, because one slow
-# job held up everything else for two hours.
-#
-# Usage: heavy <command> [arguments...]
-set -eu
+#!/usr/bin/env python3
+"""Reserves CPU threads for a heavy job, across every agent session on this PC.
 
-if [ $# -eq 0 ]; then
-  echo "usage: heavy <command> [arguments...]" >&2
-  exit 64
-fi
+Sessions cannot see each other. On 2026-12-13 three of them each started a
+heavy job, and the PC shut off from heat twice. A job started through here
+says how many threads it keeps busy, and starts when that many are free.
+What is free is decided by what other jobs reserved and by what the PC is
+doing anyway, so a browser or a local model counts without being named here.
 
-slots=2
-dir=${XDG_RUNTIME_DIR:-/tmp}
+Usage:
+  heavy [--threads N] <command> [arguments...]   N defaults to half the PC
+  heavy --list                                   what is reserved right now
+"""
 
-# The moment before a heavy job is when it pays to see what else is running.
-if command -v busy >/dev/null; then
-  {
-    echo "heavy: this is running on the PC. Close what you started and no longer need."
-    echo "heavy: if something big looks unused and is not yours, ask Nicolas whether to close it."
-    busy || true
-  } >&2
-fi
+import argparse
+import fcntl
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+from contextlib import contextmanager
+from pathlib import Path
 
-# A lock is tied to the open file, so the slot is free again when this script
-# ends, also when it is killed.
-told=
-while :; do
-  for slot in $(seq "$slots"); do
-    exec 9>>"$dir/heavy.$slot.lock"
-    if flock --nonblock 9; then
-      break 2
-    fi
-  done
-  if [ -z "$told" ]; then
-    echo "heavy: waiting for one of these to finish:" >&2
-    cat "$dir"/heavy.[0-9]*.holder >&2 2>/dev/null || true
-    told=yes
-  fi
-  sleep 2
-done
-echo "$* (since $(date +%FT%T), in $PWD)" >"$dir/heavy.$slot.holder"
+TOTAL = os.cpu_count()
+REGISTRY = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "heavy"
 
-# The job runs without the lock's file open. Otherwise an emulator or daemon
-# it leaves behind would keep the slot for as long as it lives. A background
-# job loses its input unless it is handed over, which is what 3 is for.
-{ nice -n 10 "$@" <&3 3<&- 9>&- & } 3<&0
-job=$!
-trap 'kill "$job" 2>/dev/null' TERM INT HUP
-wait "$job"
+
+def fits(wanted, reserved, busy, total=TOTAL):
+    """Whether a job that wants this many threads may start now.
+
+    reserved is what running jobs asked for, busy is what the PC is using
+    anyway. The larger one counts: an emulator that is still starting uses
+    less than it reserved, and a browser reserved nothing. With nothing
+    reserved a job always starts, because nobody can say when a game or a
+    video ends.
+    """
+    return reserved == 0 or wanted <= total - max(reserved, busy)
+
+
+def busy_threads(seconds=1):
+    def counters():
+        fields = [int(field) for field in Path("/proc/stat").read_text().splitlines()[0].split()[1:9]]
+        return sum(fields), fields[3] + fields[4]  # idle, and idle while waiting for a disk
+
+    all_before, idle_before = counters()
+    time.sleep(seconds)
+    all_after, idle_after = counters()
+    return TOTAL * (1 - (idle_after - idle_before) / max(all_after - all_before, 1))
+
+
+@contextmanager
+def registry():
+    """The reservations of the jobs that are running, for one process at a time.
+
+    Each job keeps its own file locked for as long as it runs, so a file
+    nobody holds is left over from a job that was killed.
+    """
+    REGISTRY.mkdir(mode=0o700, exist_ok=True)
+    with open(REGISTRY / "lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        jobs = []
+        for path in REGISTRY.glob("*.json"):
+            with open(path) as file:
+                try:
+                    fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    jobs.append(json.load(file))
+                else:
+                    path.unlink()
+        yield jobs
+
+
+def describe(jobs):
+    return [f"  {job['threads']:>2} threads  {job['command']}  (since {job['since']}, in {job['where']})"
+            for job in jobs]
+
+
+def reserve(threads, command):
+    """Wait until the job fits, then return its reservation: an open, locked file."""
+    told = False
+    while True:
+        busy = busy_threads()
+        with registry() as jobs:
+            reserved = sum(job["threads"] for job in jobs)
+            if fits(threads, reserved, busy):
+                mine = open(REGISTRY / f"{os.getpid()}.json", "w")
+                fcntl.flock(mine, fcntl.LOCK_EX)
+                json.dump({"threads": threads, "command": " ".join(command)[:120],
+                           "since": time.strftime("%H:%M"), "where": os.getcwd()}, mine)
+                mine.flush()
+                return mine
+        if not told:
+            free = max(TOTAL - round(max(reserved, busy)), 0)
+            lines = [f"heavy: waiting for {threads} threads, {free} of {TOTAL} are free. Reserved:", *describe(jobs)]
+            if busy - reserved >= 1:
+                lines.append(f"  about {busy - reserved:.0f} more are busy without a reservation; `busy` shows what")
+            if free:
+                lines.append(f"heavy: to start now, ask for {free} or fewer and size the job to match")
+            print("\n".join(lines), file=sys.stderr, flush=True)
+            told = True
+        time.sleep(2)
+
+
+def run(command):
+    # The job does not inherit the reservation's file. Otherwise an emulator
+    # or daemon it leaves behind would keep the threads for as long as it lives.
+    job = subprocess.Popen(["nice", "-n", "10", *command])
+    for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(number, lambda received, _: job.send_signal(received))
+    code = job.wait()
+    return code if code >= 0 else 128 - code
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="heavy", usage=__doc__.split("Usage:")[1].rstrip())
+    parser.add_argument("--threads", type=int, default=TOTAL // 2)
+    parser.add_argument("--list", action="store_true")
+    parser.add_argument("command", nargs=argparse.REMAINDER)
+    options = parser.parse_args()
+
+    if options.list:
+        with registry() as jobs:
+            reserved = sum(job["threads"] for job in jobs)
+            print(f"Reserved through heavy: {reserved} of {TOTAL} threads")
+            print("\n".join(describe(jobs)), end="\n" if jobs else "")
+        return 0
+    if not options.command:
+        parser.error("no command given")
+
+    mine = reserve(min(max(options.threads, 1), TOTAL), options.command)
+    try:
+        return run(options.command)
+    finally:
+        Path(mine.name).unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

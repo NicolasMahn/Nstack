@@ -34,15 +34,13 @@ Manage git and GitHub as you see fit: branch, commit, push, pull, and open pull 
 
 Several agent sessions and I use this PC at the same time, and no session can see what the others started. On 2026-12-13 three sessions each ran a heavy job next to an emulator nobody was using, and the PC shut itself off from heat, twice.
 
-Run `busy` to see what is using the PC: every program, container and app that holds real memory or CPU time, how long it has been running, and where it was started. Look at it before you start something big.
+Reserve CPU for a heavy job with `heavy --threads N <command>`: a render, an emulator, an emulator test suite, a full build, a benchmark, anything that keeps several threads busy for minutes. N is how many of the 32 threads the job keeps busy; without it, 16. The job starts when that many are free. What other sessions reserved counts, and so does what the PC is doing anyway, such as my browser or a local model. So a render and an emulator do not start on top of each other, even while one of them is still starting. If your job has to wait, `heavy` says who holds what. Decide for yourself: wait, or ask for fewer threads and size the job to match. Keep the job attached to `heavy`. Do not detach it (`systemd-run`, `nohup`, `&`) to skip the queue.
 
-Close what you started as soon as you no longer need it: an emulator, a container, a dev server, a build daemon. If something big looks unused and is not yours, such as an emulator, a container or a game, tell me what it is and ask whether to close it. That question helps me. "May I continue with heavy work?" does not.
+Work that is not heavy needs no reservation. For Android work, use my phone when it is plugged in (`adb devices`): that is not heavy. Start an emulator only when the phone is missing or the test needs a different device, and close it when the test is done.
 
-For Android work, use my phone when it is plugged in (`adb devices`). Start an emulator only when the phone is missing or the test needs a different device, and close it when the test is done.
+Run `busy` to see what is using the PC and what is reserved. Close what you started as soon as you no longer need it: an emulator, a container, a dev server, a build daemon. Leave alone what is not yours. Something that sits idle takes no CPU, so do not ask me about it. Ask me to close something only when your job cannot run otherwise, for example because memory is short. Do not ask me whether you may start or continue heavy work either. That is what the reservation is for.
 
-Start a heavy job with `heavy <command>`: a render, an emulator test suite, a full build, a benchmark, anything that keeps most cores busy for minutes. It shows `busy` first. Two heavy jobs run at a time across all sessions, and the next one waits its turn. Keep the job attached to `heavy`. Do not detach it (`systemd-run`, `nohup`, `&`) to skip the queue.
-
-Run your work at full speed. Heat is the job of the `heat-guard` service, not yours. Do not watch the CPU temperature, and do not slow your own jobs down with `cpulimit`, `taskset`, fewer workers or pauses. 98 °C is normal on this chip, even with one busy thread. When the PC is hot under heavy load, the guard slows everything down by itself and lets go once it has cooled. Leave the guard running and leave the power profile alone.
+Heat is the job of the `heat-guard` service, not yours. Do not watch the CPU temperature, and do not slow a job down because of it. 98 °C is normal on this chip, even with one busy thread. When the PC is hot under heavy load, the guard slows everything down by itself and lets go once it has cooled. Leave the guard running and leave the power profile alone.
 
 After a restart you did not expect, run `heat-guard status`, tell me what it says, and carry on.
 
