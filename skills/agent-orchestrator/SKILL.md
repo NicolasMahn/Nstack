@@ -79,6 +79,8 @@ A capable frontier agent (Fable or Opus) steers Kimi and does not write the text
 
 Reach it with `delegate_task`, provider `pi`, and tell it to write only: no commands, no files. Use `openrouter/moonshotai/kimi-k2-0905`. This exact version is the one: Nicolas finds it very good at this kind of writing and the newer Kimi models (K2.5, K2.6, K3, the Thinking variant) not. Do not move to a newer one because it is newer, and do not offer to.
 
+On 2026-12-16 OpenRouter served no Kimi K2 any more: `kimi-k2-0905`, `kimi-k2` and `kimi-k2-thinking` all answered that no provider serves the model. Look once whether a Kimi K2 is back. If none is, the original Fable writes instead (`claude-fable-5` on the Claude provider), briefed and checked the same way. Nicolas chose this fallback; a newer Kimi is never it.
+
 Keep the brief lean. Give it the text to improve, one model text for the tone, and the task in a sentence or two. A long brief with a persona and a list of options steers it away from what was asked: told it was free in perspective, it wrote in the first person where a third-person documentary was wanted.
 
 ## Google's web tools
