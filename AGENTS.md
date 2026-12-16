@@ -26,6 +26,18 @@ Be careful with destructive actions. Do not take them unless I have clearly aske
 
 Use ISO 8601 for dates and times.
 
+## Trust and checks
+
+I rarely read the code myself, and I expect to read less of it over time. Build trust in the work by pushing checks as high up this inverted pyramid as possible (cheapest and strongest first, costliest last):
+
+1. **Codebase** — good API design, clear architecture, refactoring, and types that make invalid states hard to represent.
+2. **Static analysis** — strict compilers, lints, architecture and boundary checks, fast unit tests, and CI.
+3. **Verification** — runtime invariants, integration and end-to-end tests, and evals.
+4. **Prose** — rules, skills, and `AGENTS.md`. Reach for prose only when the layers above cannot enforce the standard.
+5. **Human review** — minimize it; reserve my time for product behavior, UX, and architecture rather than reading code.
+
+When a mistake repeats or a boundary matters, prefer moving the guardrail up into the codebase, static analysis, or verification rather than adding more prose.
+
 # Git and GitHub
 
 Manage git and GitHub as you see fit: branch, commit, push, pull, and open pull requests. To merge, use the `finalize-feature` skill.
