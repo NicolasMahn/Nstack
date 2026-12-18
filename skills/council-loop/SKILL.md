@@ -79,7 +79,7 @@ Budget: 3 rounds total, including any confirmation check on a single member. Ext
 
 ## Done
 
-**Agreed:** every member approved the current behavior diff, no blocker or should is open, and you have no concern of your own.
+**Agreed:** every member approved the current behavior diff or left only nits, no blocker or should is open, and you have no concern of your own.
 
 **Stuck:** a finding is still disputed after two replies, or the budget ran out. Show both sides in two or three lines each, and let Nicolas decide. Running out of budget is not approval.
 
@@ -92,6 +92,7 @@ Council review: 2 rounds.
 | --- | --- | --- |
 | GPT-6.3 Astra | 7/10 | 9/10 |
 | Claude Opus 5.5 | 8/10 | 10/10 |
+| Gemini 4 Neon | 7/10 | 9/10 |
 ```
 
 Use the model names that actually ran, from each result. Write `no score` when a member gave none. Never invent one.

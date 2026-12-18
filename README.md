@@ -1,6 +1,6 @@
 # Nstack
 
-**Agent skills for getting work finished without watching it.** You say "finalize feature" and walk away. The agent tests the change, has two models from two companies review it, and merges it. It stops for you only when there is something a person should decide.
+**Agent skills for getting work finished without watching it.** You say "finalize feature" and walk away. The agent tests the change, has three models from three companies review it, and merges it. It stops for you only when there is something a person should decide.
 
 Works in Claude Code, Codex and Antigravity, and uses [T3 Code](https://github.com/pingdotgg/t3code) features where they exist. Largely inspired by [tstack](https://github.com/t3dotgg/tstack) by Theo Browne.
 
@@ -9,7 +9,7 @@ Works in Claude Code, Codex and Antigravity, and uses [T3 Code](https://github.c
 | Skill | Say | What it does |
 |---|---|---|
 | `finalize-feature` | "finalize feature" | Takes a change to a tested, reviewed pull request. Merges fixes, holds additions for you. |
-| `council-loop` | "council", "loop" | Two models from two companies review a change in rounds until both approve. |
+| `council-loop` | "council", "loop" | Three models from three companies review a change in rounds until all approve. |
 | `modernize` | "modernize" | Rebases an old pull request and says honestly whether it should still exist. This one is Theo's, almost unchanged. |
 | `agent-orchestrator` | (automatic) | Says which model gets which job, and how to hand work to Claude, Codex, local models and OpenRouter. |
 | `hetzner` | (automatic) | Manages a Hetzner account with the `hcloud` CLI, and asks before anything that deletes or costs money. |
@@ -26,7 +26,7 @@ So `finalize-feature` splits work in two. A fix merges on its own, also a visibl
 flowchart TD
     A["You: finalize feature"] --> B["Finish the change"]
     B --> C["Prove it works"]
-    C --> D["Council review: two models, two companies"]
+    C --> D["Council review: three models, three companies"]
     D --> E["Pull request, checks green"]
     E --> F{"Does it add to the product?"}
     F -->|"No, it is a fix"| G["Merge, clean up, settle the thread"]

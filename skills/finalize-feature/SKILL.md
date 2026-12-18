@@ -73,7 +73,7 @@ On his yes, merge. If he wants it changed, take the change through proof, the co
 
 ## When you cannot go on
 
-Decide everything else yourself, and list those decisions in the report. Stop only when you cannot prove the change, the checks cannot go green, the goal is ambiguous in a way that changes the result, another PR makes this one obsolete, or the next step deletes data, touches production, or changes things outside the repo. Leave the PR open, and start your final message with what stops you and your recommendation.
+Decide everything else yourself, and list those decisions in the report. Stop only when you cannot prove the change, the checks cannot go green, the goal is ambiguous in a way that changes the result, another PR makes this one obsolete, or the next step deletes data, touches production other than through the repo's usual deploy, or changes things outside the repo. Leave the PR open, and start your final message with what stops you and your recommendation.
 
 ## Report
 

@@ -21,12 +21,12 @@ The scores are Nicolas's rough routing signals. Clarity means how easy the model
 
 For grunt work, use Haiku or Luna. Use Astra for reviews as specified in `council-loop`; do not use it for other work. Do not use Sonnet: it costs too much for what it can do.
 
-Take the newest version of a model, and look its ID up instead of writing one from memory — except where a skill pins a specific version on purpose (`gpt-6.3-astra` in `council-loop`, `kimi-k2-0905` below). Match the effort to the task. Run a review with the `council-loop` skill.
+Take the newest version of a model, and look its ID up instead of writing one from memory, except where a skill pins a version on purpose. Match the effort to the task. Run a review with the `council-loop` skill.
 
 ## Reaching a model
 
 - **Your own provider:** your native subagent tool.
-- **The other provider, or when the effort level matters:** `delegate_task` in T3 Code.
+- **Another provider, or when the effort level matters:** `delegate_task` in T3 Code.
 
 The other agent does not see this conversation. Write a brief with the goal, the files it owns, the constraints, and what done means. Check the diff and run the tests yourself before you accept its work.
 
@@ -61,7 +61,7 @@ Called through the API, a model sees only what is in the request. To let one rea
 
 ## OpenRouter
 
-OpenRouter costs real money. Use it for images and for writing in a voice (below). Use it for other text only when the other provider cannot be reached and an outside view is the point of the task. Spend without asking, in proportion to the task and the balance.
+OpenRouter costs real money. Use it for images and for writing in a voice (below). Use it for other text only when no other provider can be reached and an outside view is the point of the task. Spend without asking, in proportion to the task and the balance.
 
 Run `python3 scripts/openrouter.py status` first. It prints the balance, the current model IDs with prices, and the commands for an image or a consultation. It needs `OPENROUTER_API_KEY` in the environment. If the key is missing, say so and go on without OpenRouter.
 
@@ -73,15 +73,13 @@ Kimi K2 writes any text that has to sound like a person or a character: a social
 
 A capable frontier agent (Fable or Opus) steers Kimi and does not write the text itself:
 
-- **Brief it.** Say who is speaking and how they talk, give the true facts it may use, show what was rejected before and why, and ask for three different takes. Add a text Nicolas already accepted as the example of the voice.
+- **Brief it lean.** Give it the text to improve or the true facts it may use, one text Nicolas already accepted as the example of the voice, and the task in a sentence or two. Ask for three different takes. A long brief with a persona and a list of options steers it away from what was asked: told it was free in perspective, it wrote in the first person where a third-person documentary was wanted.
 - **Check every line for truth.** Kimi writes claims that sound right and are not.
 - **Show the takes as Kimi wrote them.** Name what is false or missing next to them. Change only what is false, and do not smooth the rest into your own voice.
 
 Reach it with `delegate_task`, provider `pi`, and tell it to write only: no commands, no files. Use `openrouter/moonshotai/kimi-k2-0905`. This exact version is the one: Nicolas finds it very good at this kind of writing and the newer Kimi models (K2.5, K2.6, K3, the Thinking variant) not. Do not move to a newer one because it is newer, and do not offer to.
 
 On 2026-12-16 OpenRouter served no Kimi K2 any more: `kimi-k2-0905`, `kimi-k2` and `kimi-k2-thinking` all answered that no provider serves the model. Look once whether a Kimi K2 is back. If none is, the original Fable writes instead (`claude-fable-5` on the Claude provider), briefed and checked the same way. Nicolas chose this fallback; a newer Kimi is never it.
-
-Keep the brief lean. Give it the text to improve, one model text for the tone, and the task in a sentence or two. A long brief with a persona and a list of options steers it away from what was asked: told it was free in perspective, it wrote in the first person where a third-person documentary was wanted.
 
 ## Google's web tools
 
