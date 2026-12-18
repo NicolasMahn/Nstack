@@ -1,0 +1,4 @@
+interface:
+  display_name: "Catch Up"
+  short_description: "Drop stale work, or bring it up to date and say where it stands"
+  default_prompt: "Use $catch-up to get me back into this thread."
