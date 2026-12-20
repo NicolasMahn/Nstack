@@ -114,11 +114,6 @@ def set_quota(quota):
                        check=False)
 
 
-def notify(urgency, text):
-    subprocess.run(["notify-send", "--urgency", urgency, "--app-name", "Heat guard", "Heat guard", text],
-                   check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-
 class PowerSaver:
     """A hold on the power-saver profile.
 
@@ -193,7 +188,7 @@ def guard():
     temps, watts = deque(maxlen=60), deque(maxlen=60)
     level, since = NORMAL, time.monotonic()
     energy, measured = joules(), since
-    report_at, told_at, aside_until = since + 60, 0, 0
+    report_at, aside_until = since + 60, 0
     set_quota("")  # a guard that died while capping leaves its cap behind
     print(f"watching {path}", flush=True)
 
@@ -213,19 +208,11 @@ def guard():
                 level, since, aside_until = NORMAL, now, now + ASIDE
                 print(f"a power profile was chosen by hand at {temps[-1]:.0f} °C: "
                       f"standing aside for {ASIDE // 60} minutes", flush=True)
-                notify("normal", f"You chose a power profile, so the guard stays out for {ASIDE // 60} minutes.")
             elif now < aside_until:
                 pass
             elif wanted != level:
                 reached = apply(wanted, saver)
                 print(f"{name(level)} -> {name(reached)} at {temps[-1]:.0f} °C", flush=True)
-                if reached == LAST:
-                    notify("critical", f"The CPU is at {temps[-1]:.0f} °C at the lowest CPU cap. "
-                                       "Check the fan and the vents.")
-                elif reached > level and now - told_at > 600:
-                    notify("normal", f"The CPU stayed at {temps[-1]:.0f} °C under heavy load. Power saver is on "
-                                     "until it has cooled. Choose a power profile to overrule this.")
-                    told_at = now
                 level, since = reached, now
 
             # One line a minute, so the journal shows the run-up to a shutdown.
