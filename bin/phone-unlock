@@ -1,0 +1,63 @@
+#!/bin/sh
+# Unlocks the Android test phone so agents can test on it instead of starting
+# an emulator. The phone keeps its PIN, so a stranger holding it sees nothing;
+# the PIN lives in the GNOME keyring, never in this repo.
+#
+# Usage: phone-unlock
+#
+# Store the PIN once with:
+#   secret-tool store --label='Android test phone PIN' service android-test-phone key pin
+#
+# It tries the PIN once only. Android locks out for longer after each wrong
+# PIN, so a retry loop could lock the phone for hours.
+set -eu
+
+adb=${ADB:-adb}
+command -v "$adb" >/dev/null || adb=$HOME/Android/Sdk/platform-tools/adb
+
+locked() {
+  "$adb" shell dumpsys window | grep -q 'isKeyguardShowing=true'
+}
+
+if ! "$adb" get-state >/dev/null 2>&1; then
+  echo "No phone connected. Plug it in and check: adb devices" >&2
+  exit 1
+fi
+
+"$adb" shell input keyevent KEYCODE_WAKEUP
+if ! locked; then
+  echo "Phone is unlocked."
+  exit 0
+fi
+
+pin=$(secret-tool lookup service android-test-phone key pin) || {
+  echo "No PIN in the keyring. See the top of $0 to store it." >&2
+  exit 1
+}
+
+pin_pad_open() {
+  "$adb" shell 'uiautomator dump /sdcard/phone-unlock.xml >/dev/null 2>&1 &&
+    grep -q pinEntry /sdcard/phone-unlock.xml; s=$?; rm -f /sdcard/phone-unlock.xml; exit $s'
+}
+
+# A swipe from the middle of the screen opens the PIN pad. A swipe from lower
+# down lands on the fingerprint prompt, which ignores typed text.
+for _ in 1 2 3; do
+  pin_pad_open && break
+  "$adb" shell input swipe 540 1400 540 300 150
+  sleep 1
+done
+if ! pin_pad_open; then
+  echo "Could not open the PIN pad. No PIN was typed." >&2
+  exit 1
+fi
+
+"$adb" shell input text "$pin"
+"$adb" shell input keyevent KEYCODE_ENTER
+sleep 1
+
+if locked; then
+  echo "Unlock failed. Not retrying, to avoid a PIN lockout. Ask Nicolas." >&2
+  exit 1
+fi
+echo "Phone is unlocked."

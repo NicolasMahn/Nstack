@@ -52,7 +52,7 @@ A reservation ends with its job or its time. After that the job counts by the CP
 
 `busy` shows what is using the PC and who reserved what. Each reservation carries the T3 thread id of its session, and that thread can be messaged. A message costs the other session a turn.
 
-My phone is the Android test device when it is plugged in (`adb devices`). An emulator is a heavy job; the phone is not.
+My old phone is the Android test device when it is plugged in (`adb devices`). An emulator is a heavy job; the phone is not. It locks after a restart: `phone-unlock` unlocks it. Its Bitwarden, Microsoft Authenticator and photoTAN apps are my backup second factor: never open them.
 
 A heavy job delays every other session. Work that is avoided frees the PC. Work that is throttled holds it longer.
 

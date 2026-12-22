@@ -48,6 +48,12 @@ for tool in "$repo"/bin/*; do
   link "$tool" "$HOME/.local/bin/$(basename "$tool")"
 done
 
+# Agent shells do not load the Android SDK's PATH, and a missing `adb` looked
+# like a missing phone, so sessions started emulators instead.
+if [ -x "$HOME/Android/Sdk/platform-tools/adb" ]; then
+  link "$HOME/Android/Sdk/platform-tools/adb" "$HOME/.local/bin/adb"
+fi
+
 # User services run tools from bin/, so they come after the tools.
 for unit in "$repo"/systemd/*.service; do
   link "$unit" "$HOME/.config/systemd/user/$(basename "$unit")"
