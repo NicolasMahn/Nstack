@@ -69,7 +69,7 @@ Then end with a message that leads with the decision. In T3 Code, call `unwatch_
 - The PR link, and that it is proven, approved by the council, and green.
 - Last, the question: do we want this?
 
-On his yes, merge. If he wants it changed, take the change through proof, the council, and the checks again. If he drops it, close the PR and delete the branch.
+On his yes, merge as in step 7, then report and settle. If he wants it changed, take the change through proof, the council, and the checks again. If he drops it, close the PR, delete the branch, and settle.
 
 ## When you cannot go on
 
@@ -79,4 +79,8 @@ Decide everything else yourself, and list those decisions in the report. Stop on
 
 For a merged change: the PR link and merge commit, what the merge started, why it needed no hold, how you proved it, the council result, your decisions, found work, and the risks that remain. Say plainly what is left open, or that nothing is.
 
-Then settle the thread if it is done for him. In T3 Code, call `t3_thread_organize` with `action: "settle"` when the change is merged, the branch is gone, and the report holds nothing he has to do, decide, or know. A fix that is simply fixed should not sit in his inbox. Leave the thread open when there is found work, a risk he should hear about, or a decision of yours he might not share, and always after a held merge or a stop. Only the thread that owns the work settles itself. A council member or other delegate never does.
+File found work worth fixing as an issue in its repo, after checking that none covers it yet, and link it in the report. An issue keeps the work; an open thread does not have to.
+
+Then settle the thread. This is the default after every merge, also one that was held until his yes. In T3 Code, call `t3_thread_organize` with `action: "settle"` as your last tool call, then give the report. Risks, decisions you made and filed issues belong in the report and do not keep the thread open.
+
+Leave the thread open only when he has to act or answer, or when a step failed: the merge, the deploy it started, or the cleanup. Then start the report with what is needed. Only the thread that owns the work settles itself. A council member or other delegate never does.
