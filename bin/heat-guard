@@ -284,6 +284,8 @@ def guard():
     path = sensor()
     saver, gpu = PowerSaver(), Gpu()
     temps, watts = deque(maxlen=60), deque(maxlen=60)
+    # A model pauses between requests, so one reading does not say what is busy.
+    gpu_busy, cpu_busy = deque(maxlen=HOT_WINDOW), deque(maxlen=HOT_WINDOW)
     level, since = NORMAL, time.monotonic()
     energy, measured = joules(), since
     report_at, aside_until = since + 60, 0
@@ -305,9 +307,12 @@ def guard():
 
             busy_before, total_before = ticks
             ticks = cpu_ticks()
-            cpu_busy = os.cpu_count() * (ticks[0] - busy_before) / max(1, ticks[1] - total_before)
+            cpu_busy.append(os.cpu_count() * (ticks[0] - busy_before) / max(1, ticks[1] - total_before))
+            percent = gpu.busy()
+            gpu_busy.append(percent or 0)
 
-            wanted = next_level(level, now - since, list(temps), list(watts), gpu.busy(), cpu_busy)
+            wanted = next_level(level, now - since, list(temps), list(watts),
+                                None if percent is None else mean(gpu_busy), mean(cpu_busy))
             if level != NORMAL and saver.overruled():
                 apply(NORMAL, saver, gpu)
                 level, since, aside_until = NORMAL, now, now + ASIDE
