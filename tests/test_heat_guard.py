@@ -1,9 +1,11 @@
 """The steps the heat guard takes. Run: python3 -m unittest discover tests"""
 
+import tempfile
 import unittest
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 loader = SourceFileLoader("heat_guard", str(Path(__file__).parent.parent / "bin" / "heat-guard"))
 guard = module_from_spec(spec_from_loader("heat_guard", loader))
@@ -68,9 +70,25 @@ class NextLevel(unittest.TestCase):
         self.assertEqual(next_level(FIRST_CAP, LONG, WARM, HEAVY), FIRST_CAP)
 
     def test_cooling_steps_down_one_at_a_time(self):
-        self.assertEqual(next_level(Level(True, 1, 1), LONG, COOL, LIGHT), Level(True, 0, 1))
+        self.assertEqual(next_level(Level(True, cpu=2, gpu=1), LONG, COOL, LIGHT), Level(True, cpu=1))
         self.assertEqual(next_level(Level(True, 0, 1), LONG, COOL, LIGHT), SAVER)
         self.assertEqual(next_level(SAVER, LONG, COOL, LIGHT), NORMAL)
+
+
+class NoCapLeftBehind(unittest.TestCase):
+    def test_a_driver_that_refuses_to_lift_the_gpu_cap_does_not_cap_the_cpu(self):
+        with patch.object(guard, "set_quota") as set_quota:
+            reached = guard.apply(NORMAL, Mock(), Mock(cap=Mock(return_value=False)))
+        self.assertEqual(reached, NORMAL)
+        set_quota.assert_called_once_with("")
+
+    def test_the_gpu_cap_is_lifted_when_the_load_cannot_be_read(self):
+        with tempfile.TemporaryDirectory() as folder:
+            clock, mode = Path(folder, "pp_od_clk_voltage"), Path(folder, "power_dpm_force_performance_level")
+            clock.touch()
+            mode.write_text("manual")
+            self.assertTrue(guard.Gpu(Path(folder)).cap(None))
+            self.assertEqual(mode.read_text(), "auto")
 
 
 if __name__ == "__main__":

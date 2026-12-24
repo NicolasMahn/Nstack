@@ -105,12 +105,10 @@ def tighten(level, gpu_busy, cpu_busy):
 
 
 def loosen(level):
-    """Undo one step, the caps before power saver and the costlier CPU cap first."""
-    if level.cpu:
-        return level._replace(cpu=level.cpu - 1)
-    if level.gpu:
-        return level._replace(gpu=level.gpu - 1)
-    return NORMAL
+    """Undo one step: a cap on each part, and power saver last."""
+    if level == SAVER:
+        return NORMAL
+    return level._replace(gpu=max(0, level.gpu - 1), cpu=max(0, level.cpu - 1))
 
 
 def next_level(level, seconds_on_level, temps, watts, gpu_busy, cpu_busy):
@@ -172,12 +170,16 @@ class Gpu:
         self.device = device or next(
             (path.parent for path in Path("/sys/class/drm").glob("card[0-9]/device/pp_od_clk_voltage")), None)
 
-    def busy(self):
-        """Percent, or None when the clock cannot be capped."""
+    def _files(self):
+        """The clock and its mode, or None when they cannot be written."""
         if self.device is None:
             return None
-        if not all(os.access(self.device / name, os.W_OK)
-                   for name in ("pp_od_clk_voltage", "power_dpm_force_performance_level")):
+        files = self.device / "pp_od_clk_voltage", self.device / "power_dpm_force_performance_level"
+        return files if all(os.access(file, os.W_OK) for file in files) else None
+
+    def busy(self):
+        """Percent, or None when the clock cannot be capped."""
+        if self._files() is None:
             return None
         try:
             return int((self.device / "gpu_busy_percent").read_text())
@@ -186,15 +188,18 @@ class Gpu:
 
     def cap(self, mhz):
         """None lifts the cap. False when the driver refused."""
-        if self.busy() is None:
+        files = self._files()
+        if files is None:
             return mhz is None
-        clock, mode = self.device / "pp_od_clk_voltage", self.device / "power_dpm_force_performance_level"
+        clock, mode = files
         try:
-            mode.write_text("manual")
-            clock.write_text("r" if mhz is None else f"s 1 {mhz}")
-            clock.write_text("c")
-            if mhz is None:
-                mode.write_text("auto")
+            try:
+                mode.write_text("manual")
+                clock.write_text("r" if mhz is None else f"s 1 {mhz}")
+                clock.write_text("c")
+            finally:
+                if mhz is None:
+                    mode.write_text("auto")
         except OSError as error:
             print(f"cannot set the GPU clock: {error}", flush=True)
             return False
@@ -269,7 +274,8 @@ def apply(level, saver, gpu):
     elif not saver.take() and level == SAVER:
         print("cannot hold power saver, capping instead", flush=True)
         level = tighten(level, gpu.busy(), CPU_BUSY)
-    if not gpu.cap(CLOCKS[level.gpu - 1] if level.gpu else None):
+    if not gpu.cap(CLOCKS[level.gpu - 1] if level.gpu else None) and level.gpu:
+        gpu.cap(None)
         level = level._replace(gpu=0, cpu=min(level.cpu + 1, len(QUOTAS)))
     set_quota(QUOTAS[level.cpu - 1] if level.cpu else "")
     return level
