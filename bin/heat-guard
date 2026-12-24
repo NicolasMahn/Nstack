@@ -9,8 +9,13 @@ whole and slows it down before the firmware acts.
 It climbs one step at a time, and only when the step before was not enough:
 
   power saver   hold the power-saver profile; everything keeps running, slower
-  CPU cap       also cap the CPU time of everything agents and local models
-                run, and tighten the cap for as long as it stays hot
+  caps          also cap whatever makes the heat, and tighten the cap for as
+                long as it stays hot: the GPU's top clock, the CPU time of
+                everything agents and local models run, or both
+
+Capping the CPU does nothing for a chip heated by its GPU: on 2026-12-23 a
+model kept it at 97 °C for hours while CPU jobs crawled at the tightest cap.
+Nothing is ever stopped, only slowed.
 
 Each step is undone once the CPU has cooled. Choosing a power profile by hand
 overrules the guard: it lets go of everything and stays out for ten minutes.
@@ -20,6 +25,7 @@ Usage:
   heat-guard status   temperature, what the guard is doing, why the PC last restarted
 """
 
+import os
 import signal
 import subprocess
 import sys
@@ -27,15 +33,36 @@ import time
 from collections import deque
 from pathlib import Path
 from statistics import mean
+from typing import NamedTuple
 
-# Steps: 0 is normal, 1 is power saver, each one after that is the next cap.
-NORMAL, SAVER = 0, 1
 # Per slice, of 3200% on this 32-thread CPU. Measured in power saver with all
 # threads busy: no cap 99 °C at 58 W, 2400% 100 °C, 2000% 84 °C at 47 W,
 # 1600% 69 °C at 37 W, 800% 50 °C, 400% 38 °C. The first cap is the loosest
 # one that stays under HOT, so a long job loses as little as possible.
 QUOTAS = ("2000%", "1600%", "800%", "400%")
-LAST = SAVER + len(QUOTAS)
+# MHz, of 2900. Measured in power saver with the GPU fully busy: no cap 95 °C at
+# 118 W, 2400 82 °C, 2000 71 °C at 77 W and 9% slower, 1600 70 °C, 1200 68 °C,
+# 800 64 °C at 48 W and 45% slower.
+CLOCKS = (2400, 2000, 1600, 1200, 800)
+
+
+class Level(NamedTuple):
+    """What is slowed down: cpu and gpu count the caps taken, 0 is none."""
+
+    saver: bool = False
+    cpu: int = 0
+    gpu: int = 0
+
+    def __str__(self):
+        parts = ["power saver"] if self.saver else []
+        if self.gpu:
+            parts.append(f"GPU capped at {CLOCKS[self.gpu - 1]} MHz")
+        if self.cpu:
+            parts.append(f"CPU capped at {QUOTAS[self.cpu - 1]}")
+        return ", ".join(parts) or "normal"
+
+
+NORMAL, SAVER = Level(), Level(saver=True)
 
 # The user slices that hold agent sessions, the jobs they start, and the model
 # containers. session.slice is left out so the desktop stays usable.
@@ -48,6 +75,8 @@ SLICES = ("app.slice", "local.slice", "user.slice")
 HOT = 90  # °C
 HEAVY = 40  # W for the whole chip; about six cores flat out, idle is 13
 COOL = 60  # °C
+GPU_BUSY = 50  # percent
+CPU_BUSY = 8  # threads
 
 # Seconds. Means over these windows, so a short compile changes nothing.
 HEAVY_WINDOW = 30  # hot and heavy for this long turns power saver on
@@ -63,14 +92,29 @@ PROFILES = ("org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/Pow
 ENERGY = Path("/sys/class/powercap/intel-rapl:0/energy_uj")  # the whole chip, also on AMD
 
 
-def name(level):
-    if level == NORMAL:
-        return "normal"
-    return "power saver" if level == SAVER else f"power saver, CPU capped at {QUOTAS[level - SAVER - 1]}"
+def tighten(level, gpu_busy, cpu_busy):
+    """One more cap on each part that makes heat. gpu_busy is None when the GPU
+    cannot be capped. When no busy part has a cap left, the other one takes it."""
+    gpu_left = gpu_busy is not None and level.gpu < len(CLOCKS)
+    cpu_left = level.cpu < len(QUOTAS)
+    gpu = gpu_left and gpu_busy >= GPU_BUSY
+    cpu = cpu_left and (cpu_busy >= CPU_BUSY or not gpu)
+    if not gpu and not cpu:
+        gpu = gpu_left
+    return level._replace(gpu=level.gpu + gpu, cpu=level.cpu + cpu)
 
 
-def next_level(level, seconds_on_level, temps, watts):
-    """The step to be on. temps and watts are one a second, newest last;
+def loosen(level):
+    """Undo one step, the caps before power saver and the costlier CPU cap first."""
+    if level.cpu:
+        return level._replace(cpu=level.cpu - 1)
+    if level.gpu:
+        return level._replace(gpu=level.gpu - 1)
+    return NORMAL
+
+
+def next_level(level, seconds_on_level, temps, watts, gpu_busy, cpu_busy):
+    """The level to be on. temps and watts are one a second, newest last;
     watts is empty when the power counter cannot be read."""
 
     def over(values, limit, window):
@@ -81,11 +125,11 @@ def next_level(level, seconds_on_level, temps, watts):
         return SAVER if heavy and over(temps, HOT, HEAVY_WINDOW) else NORMAL
 
     # A step gets one window to take effect before it is judged on the next.
-    if level < LAST and seconds_on_level >= 2 * HOT_WINDOW and over(temps, HOT, HOT_WINDOW):
-        return level + 1
+    if seconds_on_level >= 2 * HOT_WINDOW and over(temps, HOT, HOT_WINDOW):
+        return tighten(level, gpu_busy, cpu_busy)
     cooled = len(temps) >= COOL_WINDOW and mean(temps[-COOL_WINDOW:]) <= COOL
     if cooled and seconds_on_level >= HOLD:
-        return level - 1
+        return loosen(level)
     return level
 
 
@@ -112,6 +156,58 @@ def set_quota(quota):
     for unit in SLICES:
         subprocess.run(["systemctl", "--user", "set-property", "--runtime", unit, f"CPUQuota={quota}"],
                        check=False)
+
+
+def cpu_ticks():
+    """Busy and total ticks of all threads since boot."""
+    fields = [int(field) for field in Path("/proc/stat").read_text().splitlines()[0].split()[1:9]]
+    return sum(fields) - fields[3] - fields[4], sum(fields)  # idle, and idle while waiting for a disk
+
+
+class Gpu:
+    """The top clock of the AMD GPU. system/90-heat-guard-gpu.rules makes it
+    writable for this user; without that rule the guard only has the CPU."""
+
+    def __init__(self, device=None):
+        self.device = device or next(
+            (path.parent for path in Path("/sys/class/drm").glob("card[0-9]/device/pp_od_clk_voltage")), None)
+
+    def busy(self):
+        """Percent, or None when the clock cannot be capped."""
+        if self.device is None:
+            return None
+        if not all(os.access(self.device / name, os.W_OK)
+                   for name in ("pp_od_clk_voltage", "power_dpm_force_performance_level")):
+            return None
+        try:
+            return int((self.device / "gpu_busy_percent").read_text())
+        except OSError:
+            return None
+
+    def cap(self, mhz):
+        """None lifts the cap. False when the driver refused."""
+        if self.busy() is None:
+            return mhz is None
+        clock, mode = self.device / "pp_od_clk_voltage", self.device / "power_dpm_force_performance_level"
+        try:
+            mode.write_text("manual")
+            clock.write_text("r" if mhz is None else f"s 1 {mhz}")
+            clock.write_text("c")
+            if mhz is None:
+                mode.write_text("auto")
+        except OSError as error:
+            print(f"cannot set the GPU clock: {error}", flush=True)
+            return False
+        return True
+
+    def capped_at(self):
+        """MHz, or None when there is no cap."""
+        if self.device is None:
+            return None
+        lines = (self.device / "pp_od_clk_voltage").read_text().splitlines()
+        top = next(line.split()[1] for line in lines if line.startswith("1:"))
+        most = next(line.split()[2] for line in lines if line.startswith("SCLK:"))
+        return None if top == most else int(top.lower().removesuffix("mhz"))
 
 
 class PowerSaver:
@@ -166,14 +262,16 @@ class PowerSaver:
         self.cookie = None
 
 
-def apply(level, saver):
-    """Put the machine on a step. Returns the step it actually reached."""
-    if level == NORMAL:
+def apply(level, saver, gpu):
+    """Put the machine on a level. Returns the level it actually reached."""
+    if not level.saver:
         saver.release()
     elif not saver.take() and level == SAVER:
-        print("cannot hold power saver, capping the CPU instead", flush=True)
-        level = SAVER + 1
-    set_quota(QUOTAS[level - SAVER - 1] if level > SAVER else "")
+        print("cannot hold power saver, capping instead", flush=True)
+        level = tighten(level, gpu.busy(), CPU_BUSY)
+    if not gpu.cap(CLOCKS[level.gpu - 1] if level.gpu else None):
+        level = level._replace(gpu=0, cpu=min(level.cpu + 1, len(QUOTAS)))
+    set_quota(QUOTAS[level.cpu - 1] if level.cpu else "")
     return level
 
 
@@ -184,13 +282,16 @@ def guard():
     signal.signal(signal.SIGTERM, stop)
 
     path = sensor()
-    saver = PowerSaver()
+    saver, gpu = PowerSaver(), Gpu()
     temps, watts = deque(maxlen=60), deque(maxlen=60)
     level, since = NORMAL, time.monotonic()
     energy, measured = joules(), since
     report_at, aside_until = since + 60, 0
-    set_quota("")  # a guard that died while capping leaves its cap behind
+    ticks = cpu_ticks()
+    apply(NORMAL, saver, gpu)  # a guard that died while capping leaves its caps behind
     print(f"watching {path}", flush=True)
+    if gpu.busy() is None:
+        print("cannot cap the GPU: is system/90-heat-guard-gpu.rules installed?", flush=True)
 
     try:
         while True:
@@ -202,28 +303,31 @@ def guard():
                 watts.append((energy - before) / (now - measured))
             measured = now
 
-            wanted = next_level(level, now - since, list(temps), list(watts))
+            busy_before, total_before = ticks
+            ticks = cpu_ticks()
+            cpu_busy = os.cpu_count() * (ticks[0] - busy_before) / max(1, ticks[1] - total_before)
+
+            wanted = next_level(level, now - since, list(temps), list(watts), gpu.busy(), cpu_busy)
             if level != NORMAL and saver.overruled():
-                apply(NORMAL, saver)
+                apply(NORMAL, saver, gpu)
                 level, since, aside_until = NORMAL, now, now + ASIDE
                 print(f"a power profile was chosen by hand at {temps[-1]:.0f} °C: "
                       f"standing aside for {ASIDE // 60} minutes", flush=True)
             elif now < aside_until:
                 pass
             elif wanted != level:
-                reached = apply(wanted, saver)
-                print(f"{name(level)} -> {name(reached)} at {temps[-1]:.0f} °C", flush=True)
+                reached = apply(wanted, saver, gpu)
+                print(f"{level} -> {reached} at {temps[-1]:.0f} °C", flush=True)
                 level, since = reached, now
 
             # One line a minute, so the journal shows the run-up to a shutdown.
             if now >= report_at:
                 power = f"{mean(watts):.0f} W, " if watts else ""
-                doing = "standing aside" if now < aside_until else name(level)
+                doing = "standing aside" if now < aside_until else str(level)
                 print(f"{mean(temps):.0f} °C mean, {max(temps):.0f} °C max, {power}{doing}", flush=True)
                 report_at = now + 60
     finally:
-        saver.release()
-        set_quota("")
+        apply(NORMAL, saver, gpu)
 
 
 def status():
@@ -235,7 +339,9 @@ def status():
     holds = subprocess.run(["gdbus", "call", "--system", "--dest", PROFILES[0], "--object-path", PROFILES[1],
                             "--method", "org.freedesktop.DBus.Properties.Get", PROFILES[0], "ActiveProfileHolds"],
                            capture_output=True, text=True).stdout
-    doing = "power saver and a CPU cap" if capped else "power saver" if "heat-guard" in holds else "normal"
+    clock = Gpu().capped_at()
+    parts = [("power saver", "heat-guard" in holds), (f"GPU capped at {clock} MHz", clock), ("CPU capped", capped)]
+    doing = ", ".join(text for text, active in parts if active) or "normal"
     print(f"Guard {doing if running else 'not running'}")
 
     reasons = subprocess.run(["journalctl", "--dmesg", "--boot", "--output", "cat",
