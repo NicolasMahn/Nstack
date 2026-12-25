@@ -5,7 +5,7 @@ No agent session can see what the others started. On 2026-12-13 an emulator
 nobody was using sat next to three heavy jobs, and nobody knew. This lists
 every program, container and app that holds real memory or CPU time, how long
 it has been running, and where it was started. Below that it lists the
-threads sessions have reserved through `heavy`.
+threads sessions have reserved through `heavy`, and who has the test phone.
 
 Usage: busy
 """
@@ -137,6 +137,7 @@ def main():
         print(f"{memory:6.1f} G {cpu:5.0f}%  {running:<11}  {what}" + (f"  ({who})" if who else ""))
     sys.stdout.flush()
     subprocess.run(["heavy", "--list"], check=False)  # what sessions reserved for jobs that may still be starting
+    subprocess.run(["phone"], check=False)
 
 
 if __name__ == "__main__":

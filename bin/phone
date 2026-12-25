@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Keeps two agent sessions from using the Android test phone at the same time.
+
+Sessions cannot see each other. Two that test on one phone install over each
+other's app and tap through each other's screens. So the phone belongs to one
+session at a time. Nobody has to remember that: `adb` leads here, and using
+the phone claims it until it has been left alone for IDLE_MINUTES. Another
+session's adb is refused meanwhile, and told who has the phone.
+
+Gradle, and the SDK's adb called by its full path, do not come through here.
+Claim the phone before using those. Emulators are never claimed. A shell
+without a T3 thread is Nicolas's own, and is never refused.
+
+Usage:
+  phone                               who has the phone
+  phone claim [--minutes M] [--wait]  claim it ahead, for Gradle or a long run
+        M defaults to 10, at most 120. If another session has the phone this
+        exits 75; --wait waits.
+  phone release                       give it back
+"""
+
+import argparse
+import fcntl
+import json
+import os
+import subprocess
+import sys
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+ADB = Path.home() / "Android/Sdk/platform-tools/adb"
+CLAIM = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "phone-claim.json"
+IDLE_MINUTES, MOST_MINUTES = 10, 120
+TAKEN = 75  # EX_TEMPFAIL: try again later
+
+# These only look at the connection, so they need no claim.
+HARMLESS = {"devices", "version", "help", "start-server", "get-state", "get-serialno", "get-devpath",
+            "wait-for-device", "features", "host-features"}
+OPTIONS_WITH_VALUE = {"-s", "-t", "-H", "-P", "-L", "--one-device"}
+
+
+def split(arguments):
+    """adb's own options, and the command after them."""
+    at = 0
+    while at < len(arguments) and arguments[at].startswith("-"):
+        at += 2 if arguments[at] in OPTIONS_WITH_VALUE else 1
+    return arguments[:at], arguments[at:]
+
+
+def claimed(claim, session, minutes, now, where):
+    """The claim after this session asks for the phone. It is someone else's if they still have it."""
+    until = now + 60 * minutes
+    if claim and claim["until"] > now:
+        if claim["session"] != session:
+            return claim
+        until = max(until, claim["until"])  # a tap must not cut a longer claim short
+    return {"session": session, "where": where, "until": until}
+
+
+@contextmanager
+def claim_file():
+    """The stored claim, for one process at a time: read it, and call the function to replace it."""
+    with open(CLAIM, "a+") as file:
+        fcntl.flock(file, fcntl.LOCK_EX)
+        file.seek(0)
+        text = file.read()
+
+        def store(claim):
+            file.truncate(0)
+            file.write(json.dumps(claim))
+
+        yield json.loads(text) if text else None, store
+
+
+def take(session, minutes):
+    """Claims the phone. Returns the claim that holds, which may be another session's."""
+    with claim_file() as (claim, store):
+        claim = claimed(claim, session, minutes, time.time(), os.getcwd())
+        if claim["session"] == session:
+            store(claim)
+        return claim
+
+
+def describe(claim, now):
+    if not claim or claim["until"] <= now:
+        return "Phone: free"
+    left = (claim["until"] - now) / 60
+    return f"Phone: in use by session {claim['session']} (in {claim['where']}), claimed for {left:.0f} more min"
+
+
+def refuse(claim):
+    print(f"{describe(claim, time.time())}. The claim moves on each time that session uses the phone. "
+          "`phone claim --wait` waits for it.", file=sys.stderr)
+    return TAKEN
+
+
+def adb(arguments, session):
+    options, command = split(arguments)
+    if session and command and command[0] not in HARMLESS:
+        # adb itself knows best which device it would pick. When it cannot
+        # pick one, it fails below with its own message.
+        serial = subprocess.run([ADB, *options, "get-serialno"], stdin=subprocess.DEVNULL,
+                                capture_output=True, text=True).stdout.strip()
+        # kill-server names no device, but cuts off whoever is using one.
+        if command[0] == "kill-server" or (serial and not serial.startswith("emulator-")):
+            claim = take(session, IDLE_MINUTES)
+            if claim["session"] != session:
+                return refuse(claim)
+    os.execv(ADB, ["adb", *arguments])
+
+
+def main():
+    session = os.environ.get("T3CODE_THREAD_ID", "")
+    # argparse would take adb's options for its own.
+    if sys.argv[1:2] == ["adb"]:
+        return adb(sys.argv[2:], session)
+
+    parser = argparse.ArgumentParser(prog="phone", usage=__doc__.split("Usage:")[1].rstrip())
+    actions = parser.add_subparsers(dest="action")
+    claiming = actions.add_parser("claim")
+    claiming.add_argument("--minutes", type=int, default=IDLE_MINUTES)
+    claiming.add_argument("--wait", action="store_true")
+    actions.add_parser("release")
+    options = parser.parse_args()
+
+    if options.action and not session:
+        parser.error("only a T3 session can claim the phone, and T3CODE_THREAD_ID is not set")
+    if options.action == "claim":
+        if not 1 <= options.minutes <= MOST_MINUTES:
+            parser.error(f"--minutes is 1 to {MOST_MINUTES}")
+        claim = take(session, options.minutes)
+        if claim["session"] != session:
+            refuse(claim)
+            if not options.wait:
+                return TAKEN
+            while claim["session"] != session:
+                time.sleep(2)
+                claim = take(session, options.minutes)
+    elif options.action == "release":
+        with claim_file() as (claim, store):
+            if claim and claim["session"] == session:
+                store(None)
+    with claim_file() as (claim, _):
+        print(describe(claim, time.time()))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
