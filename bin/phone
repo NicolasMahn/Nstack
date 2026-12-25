@@ -36,7 +36,7 @@ TAKEN = 75  # EX_TEMPFAIL: try again later
 
 # These only look at the connection, so they need no claim.
 HARMLESS = {"devices", "version", "help", "start-server", "get-state", "get-serialno", "get-devpath",
-            "wait-for-device", "features", "host-features"}
+            "features", "host-features"}
 OPTIONS_WITH_VALUE = {"-s", "-t", "-H", "-P", "-L", "--one-device"}
 
 

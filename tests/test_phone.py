@@ -45,6 +45,11 @@ class Phone(unittest.TestCase):
         self.assertIn("session one", refused.stderr)
         self.assert_runs(self.run_as("one", "adb", "install", "app.apk"))
 
+    def test_waiting_for_the_phone_first_is_no_way_around_a_claim(self):
+        self.run_as("one", "phone", "claim")
+        refused = self.run_as("two", "adb", "wait-for-device", "shell", "input", "tap", "1", "2")
+        self.assertEqual(refused.returncode, 75)
+
     def test_a_released_phone_is_free(self):
         self.run_as("one", "phone", "claim")
         self.run_as("two", "phone", "release")

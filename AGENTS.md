@@ -54,7 +54,7 @@ A reservation ends with its job or its time. After that the job counts by the CP
 
 My old phone is the Android test device when it is plugged in (`adb devices`). An emulator is a heavy job; the phone is not. It locks after a restart: `phone-unlock` unlocks it. Its Bitwarden, Microsoft Authenticator and photoTAN apps are my backup second factor: never open them.
 
-The phone belongs to one session at a time. Using `adb` claims it, until 10 minutes after the last use. Another session's `adb` is refused meanwhile and told who has it. `phone` shows who that is, `phone claim --wait` waits for it, and `phone release` gives it back when testing is done. Gradle (`installDebug`, `connectedAndroidTest`) and the SDK's `adb` by its full path go around this: run `phone claim --minutes M` before them. Work that needs no phone can go on meanwhile.
+The phone belongs to one session at a time. Using `adb` claims it, until 10 minutes after the last use. Another session's `adb` is refused meanwhile and told who has it. `phone` shows who that is, `phone claim --wait` waits for it, and `phone release` gives it back when testing is done. Gradle (`installDebug`, `connectedAndroidTest`) and the SDK's `adb` by its full path go around this, and a single `adb` command that runs longer than 10 minutes outlives its claim: run `phone claim --minutes M` before them. Work that needs no phone can go on meanwhile.
 
 A heavy job delays every other session. Work that is avoided frees the PC. Work that is throttled holds it longer.
 
