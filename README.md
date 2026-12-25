@@ -8,7 +8,7 @@ Works in Claude Code, Codex and Antigravity, and uses [T3 Code](https://github.c
 
 | Skill | Say | What it does |
 |---|---|---|
-| `finalize-feature` | "finalize feature" | Takes a change to a tested, reviewed pull request. Merges fixes, holds additions for you. |
+| `finalize-feature` | "finalize feature" | Takes a change to a tested, reviewed pull request. Merges fixes, holds additions you have not seen. |
 | `council-loop` | "council", "loop" | Three models from three companies review a change in rounds until all approve. |
 | `modernize` | "modernize" | Rebases an old pull request and says honestly whether it should still exist. This one is Theo's, almost unchanged. |
 | `catch-up` | "catch up" | Gets you back into an old thread: clears out work that is no longer needed, or brings it up to date and says where it stands. Theo's, fitted to this stack. |
@@ -21,7 +21,7 @@ Works in Claude Code, Codex and Antigravity, and uses [T3 Code](https://github.c
 
 A model is good at making a broken thing work. It is bad at deciding what a product should have. It finds a good reason for every addition, and a product gets worse one reasonable addition at a time.
 
-So `finalize-feature` splits work in two. A fix merges on its own, also a visible one, like a button that is too small to hit. Anything the product did not have before is built, tested and reviewed, and then held until you have seen it.
+So `finalize-feature` splits work in two. A fix merges on its own, also a visible one, like a button that is too small to hit. Anything the product did not have before is built, tested and reviewed, and then held until you have seen it. If you already saw it working before you said "finalize feature", it merges too.
 
 ```mermaid
 flowchart TD
@@ -29,8 +29,8 @@ flowchart TD
     B --> C["Prove it works"]
     C --> D["Council review: three models, three companies"]
     D --> E["Pull request, checks green"]
-    E --> F{"Does it add to the product?"}
-    F -->|"No, it is a fix"| G["Merge, clean up, settle the thread"]
+    E --> F{"Does it add something you have not seen?"}
+    F -->|"No"| G["Merge, clean up, settle the thread"]
     F -->|"Yes"| H["Hold, and show before and after"]
     H --> I{"Do we want this?"}
     I -->|"Yes"| G

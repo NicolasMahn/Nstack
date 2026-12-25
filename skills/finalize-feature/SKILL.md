@@ -1,6 +1,6 @@
 ---
 name: finalize-feature
-description: Take the current work to a proven, council-reviewed pull request and merge it. Fixes merge on their own, visible ones too. Anything that adds to the product, or reworks a lot at once, is finished and then held for Nicolas with a before and after. Use when Nicolas says "finalize feature", "finalize this", "finalize and merge", or asks to finish work end to end.
+description: Take the current work to a proven, council-reviewed pull request and merge it. Fixes merge on their own, visible ones too. Anything that adds to the product, or reworks a lot at once, merges if Nicolas has already seen it, and is otherwise finished and held for him with a before and after. Use when Nicolas says "finalize feature", "finalize this", "finalize and merge", or asks to finish work end to end.
 ---
 
 # Finalize feature
@@ -9,17 +9,18 @@ Nicolas is probably not watching. Own the work from where it is now to a merged 
 
 ## Merge or hold
 
-Nicolas is the gate for what gets added to his product. A model finds a good reason for every addition, and a product gets worse one reasonable addition at a time. Models are good at making a broken thing work. So fixes go through, and additions wait for him.
+Nicolas is the gate for what gets added to his product. A model finds a good reason for every addition, and a product gets worse one reasonable addition at a time. Models are good at making a broken thing work. So fixes go through, and additions wait until he has seen them.
 
 - **Merge: a fix.** Something was wrong and now it is right, also when it is visible: a crash, a button that does nothing or is too small to hit, a cut-off label, a broken layout. Upkeep that leaves the product as it is merges too: tests, CI, docs, a contained cleanup.
-- **Hold: an addition.** Anything the product did not have before: a feature, screen, button, option, setting, message, or step in a flow. Hold it also when he asked for it by name. He decides whether it stays once he can see it.
+- **Merge: what he has already seen.** If the session showed him the working result, or he tried it, and he then said to finalize, that is his yes. It covers what he saw and was told about. Hold only for a noticeable addition or drastic change beyond that, and name it.
+- **Hold: an addition.** Anything the product did not have before: a feature, screen, button, option, setting, message, or step in a flow. Hold it also when he asked for it by name but has not seen it yet. He decides whether it stays once he can see it.
 - **Hold: a drastic change.** Reworking a lot at once, even with nothing new in it: a redesigned screen, a large refactor, a change to the architecture or to stored data.
 
 A fix that brings a new option or a "while I was here" improvement is an addition. Take it out and merge the fix alone.
 
 These are examples, not a checklist. You make the call and give your reason in one sentence. Do not hold a plain fix to be safe. If he said in this request to merge without showing him, do that.
 
-The council votes too. Add this to each member's round 1 brief, without your own call:
+The council votes too. Add this to each member's round 1 brief, without your own call. Fill in what he has already seen and said yes to, or "nothing":
 
 ```
 Also answer on its own line:
@@ -27,7 +28,9 @@ HOLD FOR NICOLAS: yes or no, <one-line reason>
 Nicolas decides what gets added to his product. Say yes if this change adds anything the
 product did not have before (a feature, screen, button, option, setting, message, or step
 in a flow), also when it comes inside a bug fix, or if it reworks a lot at once. Say no for
-a fix that only makes existing behavior correct, also a visible one, and for upkeep.
+a fix that only makes existing behavior correct, also a visible one, for upkeep, and for
+what he has already approved.
+Already seen and approved by Nicolas: <what he saw and was told about, or "nothing">
 ```
 
 Any member's yes holds the merge. No vote releases a merge you decided to hold.
