@@ -1,0 +1,13 @@
+[Unit]
+Description=Lock the screen when the PC logged in by itself
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+# The PC logs in without a password so T3 Code can start while nobody is there.
+# Locking right away keeps the desktop closed to whoever restarts it.
+ExecCondition=/bin/sh -c 'loginctl show-user "$USER" --property=Display --value | xargs loginctl show-session --property=Service --value | grep -qx gdm-autologin'
+ExecStart=/bin/sh -c 'loginctl show-user "$USER" --property=Display --value | xargs loginctl lock-session'
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Keeps T3 Code running, unless it was closed on purpose.
+
+Nicolas reaches this PC through T3 Code while away, so after a freeze and a
+restart nobody is there to open it. This starts it once per boot, after login,
+and then checks every 15 seconds, however it was opened:
+
+  closed    T3 Code removes its runtime file when it quits: leave it closed
+  crashed   the runtime file names a process that is gone: start it again
+  hung      the process is there but has not answered for ten minutes: replace it
+
+It is separate from T3 Code so that neither a crash nor a quit takes it along.
+To close T3 Code and keep it closed, quit it. To turn this off:
+systemctl --user disable --now t3-guard
+"""
+
+import http.client
+import json
+import os
+import subprocess
+import time
+import urllib.request
+from enum import Enum
+from pathlib import Path
+
+HOME = Path(os.environ.get("T3CODE_HOME", Path.home() / ".t3"))
+RUNTIME = HOME / "userdata" / "server-runtime.json"
+# Emptied by a restart of the PC, but not by a restart of this guard, which must
+# not reopen a T3 Code that was closed on purpose.
+STARTED = Path(os.environ["XDG_RUNTIME_DIR"]) / "t3-guard-started"
+APP = [str(Path.home() / "Applications" / "T3-Code.AppImage"), "--no-sandbox"]
+
+EVERY = 15  # seconds between checks
+# T3 Code replaces its own server when only that part crashed. Stay out of its way.
+CRASHED_FOR = 60
+# Replacing T3 Code ends its agent sessions, so a slow answer on a busy PC must not count.
+HUNG_FOR = 600
+# An app that cannot start is not started over and over.
+TRIES = 3
+
+
+class State(Enum):
+    CLOSED = "closed"
+    RUNNING = "running"
+    CRASHED = "crashed"
+    HUNG = "hung"
+
+
+PATIENCE = {State.CRASHED: CRASHED_FOR, State.HUNG: HUNG_FOR}
+
+
+def is_t3(pid):
+    """A process id is reused after a restart, so also look at what runs there."""
+    try:
+        return b"t3" in Path(f"/proc/{pid}/cmdline").read_bytes()
+    except OSError:
+        return False
+
+
+def answers(origin):
+    try:
+        with urllib.request.urlopen(f"{origin}/.well-known/t3/environment", timeout=10) as reply:
+            return reply.status == 200
+    except (OSError, http.client.HTTPException):
+        return False
+
+
+def look():
+    try:
+        runtime = json.loads(RUNTIME.read_text())
+        pid, origin = runtime["pid"], runtime["origin"]
+    except FileNotFoundError:
+        return State.CLOSED
+    except (ValueError, KeyError):  # cut off by a crash while it was written
+        return State.CRASHED
+    if not is_t3(pid):
+        return State.CRASHED
+    return State.RUNNING if answers(origin) else State.HUNG
+
+
+def should_start(state, seconds, tries):
+    """Whether T3 Code has been down for long enough to start it again."""
+    return state in PATIENCE and seconds >= PATIENCE[state] and tries < TRIES
+
+
+def desktop_is_up():
+    return subprocess.run(["systemctl", "--user", "is-active", "--quiet", "graphical-session.target"]).returncode == 0
+
+
+def start():
+    # What is left of a crashed or hung app would keep the new one from opening.
+    subprocess.run(["systemctl", "--user", "kill", "--signal=SIGKILL", "app-com.t3tools.T3Code-*.scope"],
+                   stderr=subprocess.DEVNULL)
+    subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "--slice=app.slice", "--", *APP])
+
+
+def guard():
+    while not desktop_is_up():
+        time.sleep(2)
+    if not STARTED.exists():
+        STARTED.touch()
+        if look() is not State.RUNNING:
+            print("starting T3 Code after login", flush=True)
+            start()
+
+    state, since, tries = None, time.monotonic(), 0
+    while True:
+        time.sleep(EVERY)
+        seen, now = look(), time.monotonic()
+        if seen is not state:
+            print(f"T3 Code is {seen.value}", flush=True)
+            state, since = seen, now
+        if state in (State.RUNNING, State.CLOSED):
+            tries = 0
+        elif desktop_is_up() and should_start(state, now - since, tries):
+            tries += 1
+            print(f"starting T3 Code again, try {tries} of {TRIES}", flush=True)
+            start()
+            since = now
+
+
+if __name__ == "__main__":
+    guard()

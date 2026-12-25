@@ -54,13 +54,10 @@ if [ -x "$HOME/Android/Sdk/platform-tools/adb" ]; then
   link "$HOME/Android/Sdk/platform-tools/adb" "$HOME/.local/bin/adb"
 fi
 
-# Rules in system/ need root, so they are only checked here.
-for rule in "$repo"/system/*.rules; do
-  installed=/etc/udev/rules.d/$(basename "$rule")
-  if ! cmp -s "$rule" "$installed"; then
-    echo "not installed: sudo install -m644 $rule $installed, then restart"
-  fi
-done
+# Files in system/ need root, so they are only checked here.
+if ! "$repo/system/install.sh" --check; then
+  echo "not installed: sudo $repo/system/install.sh"
+fi
 
 # User services run tools from bin/, so they come after the tools.
 for unit in "$repo"/systemd/*.service; do
