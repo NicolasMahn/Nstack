@@ -48,12 +48,6 @@ for tool in "$repo"/bin/*; do
   link "$tool" "$HOME/.local/bin/$(basename "$tool")"
 done
 
-# Agent shells do not load the Android SDK's PATH, and a missing `adb` looked
-# like a missing phone, so sessions started emulators instead.
-if [ -x "$HOME/Android/Sdk/platform-tools/adb" ]; then
-  link "$HOME/Android/Sdk/platform-tools/adb" "$HOME/.local/bin/adb"
-fi
-
 # Rules in system/ need root, so they are only checked here.
 for rule in "$repo"/system/*.rules; do
   installed=/etc/udev/rules.d/$(basename "$rule")

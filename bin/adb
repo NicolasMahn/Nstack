@@ -1,0 +1,5 @@
+#!/bin/sh
+# Stands in front of the SDK's adb, so using the phone claims it. See `phone`.
+# It also puts adb on the PATH: agent shells do not load the SDK's, and a
+# missing `adb` looked like a missing phone, so sessions started emulators.
+exec "$(dirname "$(readlink -f "$0")")/phone" adb "$@"
