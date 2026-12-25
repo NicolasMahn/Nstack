@@ -1,0 +1,12 @@
+[Unit]
+Description=Freeze guard: restarts the PC when its disk hangs
+FailureAction=reboot-force
+
+[Service]
+ExecStart=/usr/local/bin/freeze-guard
+StateDirectory=freeze-guard
+NotifyAccess=all
+WatchdogSec=3min
+TimeoutStopSec=10
+# Being killed for memory would count as a failure and restart the PC.
+OOMScoreAdjust=-1000
