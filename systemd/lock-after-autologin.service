@@ -9,7 +9,8 @@ RemainAfterExit=yes
 # The PC logs in without a password so T3 Code can start while nobody is there.
 # Locking right away keeps the desktop closed to whoever restarts it.
 ExecCondition=/bin/sh -c 'loginctl show-user "$USER" --property=Display --value | xargs loginctl show-session --property=Service --value | grep -qx gdm-autologin'
-ExecStart=/bin/sh -c 'loginctl show-user "$USER" --property=Display --value | xargs loginctl lock-session'
+# GNOME misses the request while it is still starting, so ask until it is locked.
+ExecStart=/bin/sh -c 'session=$$(loginctl show-user "$$USER" --property=Display --value); for try in $$(seq 60); do loginctl lock-session "$$session"; sleep 1; loginctl show-session "$$session" --property=LockedHint --value | grep -qx yes && exit; done; exit 1'
 
 [Install]
 WantedBy=graphical-session.target
