@@ -1,0 +1,15 @@
+#!/bin/sh
+# Tells systemd every 30 seconds that this PC can still write to its disk.
+#
+# On 2026-12-25 the screen and the log froze at the same moment and the PC
+# stayed that way for nine hours. The hardware watchdog only notices when
+# systemd itself stops, and systemd can keep running from memory while the disk
+# hangs. Then the write below never returns, the message stays out, and
+# freeze-guard.service restarts the PC.
+#
+# A write that fails, on a full disk for example, is not a freeze: it returns.
+while :; do
+  dd if=/dev/zero of="$STATE_DIRECTORY/alive" bs=1 count=1 conv=fsync status=none
+  systemd-notify WATCHDOG=1
+  sleep 30
+done

@@ -1,0 +1,11 @@
+[Unit]
+Description=T3 guard: starts T3 Code after login and again when it crashes or hangs
+
+[Service]
+ExecStart=%h/.local/bin/t3-guard
+Restart=always
+RestartSec=5
+Slice=session.slice
+
+[Install]
+WantedBy=graphical-session.target

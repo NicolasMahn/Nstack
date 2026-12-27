@@ -1,0 +1,10 @@
+[Unit]
+Description=Start freeze guard ten minutes after boot
+
+# If the guard is ever wrong, this leaves time after each restart to turn it off:
+# sudo systemctl disable --now freeze-guard.timer freeze-guard.service
+[Timer]
+OnBootSec=10min
+
+[Install]
+WantedBy=timers.target
