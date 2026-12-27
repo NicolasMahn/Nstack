@@ -12,6 +12,7 @@ files() {
   echo "755 freeze-guard /usr/local/bin/freeze-guard"
   echo "644 freeze-guard.service /etc/systemd/system/freeze-guard.service"
   echo "644 freeze-guard.timer /etc/systemd/system/freeze-guard.timer"
+  echo "644 wake-alarm.service /etc/systemd/system/wake-alarm.service"
   echo "644 50-freeze-guard.conf /etc/systemd/system.conf.d/50-freeze-guard.conf"
 }
 
@@ -31,6 +32,6 @@ if ! grep -q '^AutomaticLoginEnable=True' "$gdm"; then
   sed -i "/^\[daemon\]/a AutomaticLoginEnable=True\nAutomaticLogin=$SUDO_USER" "$gdm"
 fi
 
-restorecon -F /usr/local/bin/freeze-guard /etc/systemd/system/freeze-guard.* /etc/systemd/system.conf.d/* "$gdm"
+restorecon -F /usr/local/bin/freeze-guard /etc/systemd/system/freeze-guard.* /etc/systemd/system/wake-alarm.service /etc/systemd/system.conf.d/* "$gdm"
 systemctl daemon-reexec
-systemctl enable --now freeze-guard.timer
+systemctl enable --now freeze-guard.timer wake-alarm.service

@@ -1,0 +1,16 @@
+[Unit]
+Description=Wake alarm: starts the PC again after it switched itself off
+
+# The clock keeps running when the PC is off, and the watchdog does not. While
+# Linux runs, the alarm moves ahead every minute and never goes off. After a heat
+# shutdown nobody moves it, so it starts the PC once the chip has had time to cool.
+# A normal shutdown stops this service, which clears the alarm: the PC stays off.
+[Service]
+ExecStart=/bin/sh -c 'while rtcwake --mode no --seconds 900; do sleep 60; done; exit 1'
+ExecStopPost=rtcwake --mode disable
+StandardOutput=null
+Restart=always
+RestartSec=60
+
+[Install]
+WantedBy=multi-user.target
