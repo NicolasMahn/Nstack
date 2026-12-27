@@ -6,7 +6,9 @@ restart nobody is there to open it. This starts it once per boot, after login,
 and then checks every 15 seconds, however it was opened:
 
   closed    T3 Code removes its runtime file when it quits: leave it closed
-  crashed   the runtime file names a process that is gone: start it again
+  crashed   the runtime file names a process that is gone: start it again. An app
+            this guard started is watched by systemd too, because T3 Code also
+            removes the file when only its window crashed
   hung      the process is there but has not answered for ten minutes: replace it
 
 It is separate from T3 Code so that neither a crash nor a quit takes it along.
@@ -29,6 +31,8 @@ RUNTIME = HOME / "userdata" / "server-runtime.json"
 # not reopen a T3 Code that was closed on purpose.
 STARTED = Path(os.environ["XDG_RUNTIME_DIR"]) / "t3-guard-started"
 APP = [str(Path.home() / "Applications" / "T3-Code.AppImage"), "--no-sandbox"]
+UNIT = "t3code-app.service"
+SCOPES = "app-com.t3tools.T3Code-*.scope"  # where T3 Code moves itself, however it was opened
 
 EVERY = 15  # seconds between checks
 # T3 Code replaces its own server when only that part crashed. Stay out of its way.
@@ -89,9 +93,13 @@ def desktop_is_up():
 
 def start():
     # What is left of a crashed or hung app would keep the new one from opening.
-    subprocess.run(["systemctl", "--user", "kill", "--signal=SIGKILL", "app-com.t3tools.T3Code-*.scope"],
-                   stderr=subprocess.DEVNULL)
-    subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "--slice=app.slice", "--", *APP])
+    # Stopped first, so that systemd does not take the kill for a crash.
+    subprocess.run(["systemctl", "--user", "stop", UNIT], stderr=subprocess.DEVNULL)
+    subprocess.run(["systemctl", "--user", "kill", "--signal=SIGKILL", SCOPES], stderr=subprocess.DEVNULL)
+    # Only systemd sees how the app ended: a quit is a success, a crash is not.
+    subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "--slice=app.slice", f"--unit={UNIT}",
+                    "--property=Restart=on-failure", "--property=RestartSec=10", "--property=TimeoutStopSec=10",
+                    "--property=StartLimitIntervalSec=600", f"--property=StartLimitBurst={TRIES}", "--", *APP])
 
 
 def guard():
