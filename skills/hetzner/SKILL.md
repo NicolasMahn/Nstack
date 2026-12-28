@@ -17,4 +17,6 @@ The account's private details are in `~/.config/hetzner/account.env`: `HETZNER_L
 
 Never put the token, the password or these values into chat or another file. If the sign-in asks for a 2FA code, ask Nicolas.
 
+All websites share one server and one Caddy. That Caddy, its certificates and the network `edge` belong to the [devops](https://github.com/NicolasMahn/devops) repository, checked out at `~/.t3/projects/devops`. Its README says how to add a site. A project ships its own container and never changes another project's repository to go live.
+
 Reading is always fine. Ask Nicolas before you delete or rebuild something, change a DNS record or firewall rule, spend money, or touch the sign-in or payment settings, unless he asked for exactly that.
