@@ -20,7 +20,9 @@ limit() {
 fans() {
   modprobe ec_su_axb35 || return
   for fan in /sys/class/ec_su_axb35/fan*; do
-    [ "$(cat "$fan/mode")" = curve ] && [ "$(cat "$fan/rampup_curve")" = "$UP" ] && continue
+    [ "$(cat "$fan/mode" "$fan/rampup_curve" "$fan/rampdown_curve")" = "curve
+$UP
+$DOWN" ] && continue
     echo "$UP" > "$fan/rampup_curve" && echo "$DOWN" > "$fan/rampdown_curve" && echo curve > "$fan/mode" || return
   done
 }

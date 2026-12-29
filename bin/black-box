@@ -138,7 +138,7 @@ def record():
             # The counter wraps, and cannot be read without system/ installed.
             watts = f"{(joules - before) / (measured - since):.0f} W" if before and joules and joules >= before else "? W"
             programs = "; ".join(f"{use.cpu:.0f}% CPU {'GPU compute' if use.compute else f'{use.gpu:.0f}% GPU'} "
-                                 f"{use.what} ({use.who})" for use in using)
+                                 f"{use.what}" + (f" ({use.who})" if use.who else "") for use in using)
             write(path, f"{heat.celsius(sensor):.0f} °C  {watts}  GPU {busy.gpu_percent()}%  "
                         f"fans {heat.fans() or '?'}  {programs}")
             time.sleep(max(0, EVERY - (time.monotonic() - now)))

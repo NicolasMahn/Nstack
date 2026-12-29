@@ -67,19 +67,23 @@ def gpu_clients():
     for entry in Path("/proc").iterdir():
         if not entry.name.isdigit():
             continue
-        clients, compute = {}, False
         try:
-            for file in (entry / "fd").iterdir():
-                device = os.readlink(file)
-                if device == "/dev/kfd":
-                    compute = True
-                elif device.startswith("/dev/dri/"):
-                    info = (entry / "fdinfo" / file.name).read_text()
-                    # A program can have the same client open more than once.
-                    client = re.search(r"drm-client-id:\s*(\d+)", info)
-                    clients[client and client[1]] = sum(map(int, re.findall(r"drm-engine-\w+:\s*(\d+) ns", info)))
+            files = list((entry / "fd").iterdir())
         except OSError:
             continue  # not ours to look at, or it ended while we were reading
+        clients, compute = {}, False
+        for file in files:
+            try:
+                device = os.readlink(file)
+                info = (entry / "fdinfo" / file.name).read_text() if device.startswith("/dev/dri/") else ""
+            except OSError:
+                continue  # closed while we were reading
+            if device == "/dev/kfd":
+                compute = True
+            elif info:
+                # A program can have the same client open more than once.
+                client = re.search(r"drm-client-id:\s*(\d+)", info)
+                clients[client and client[1]] = sum(map(int, re.findall(r"drm-engine-\w+:\s*(\d+) ns", info)))
         if clients or compute:
             found[int(entry.name)] = (sum(clients.values()) / 1e9, compute)
     return found
@@ -170,7 +174,8 @@ def uses(names):
     for (what, who), members in groups.items():
         memory, cpu = sum(m[0] for m in members), sum(m[1] for m in members)
         pids = [m[3] for m in members if m[3] in gpu_after]
-        gpu = sum(100 * (gpu_after[pid][0] - gpu_before.get(pid, gpu_after[pid])[0]) / elapsed for pid in pids)
+        # A closed window takes its seconds along, so the sum can go down.
+        gpu = sum(max(0, 100 * (gpu_after[pid][0] - gpu_before.get(pid, gpu_after[pid])[0]) / elapsed) for pid in pids)
         compute = any(gpu_after[pid][1] for pid in pids)
         if memory < MEMORY and cpu < CPU and gpu < GPU and not compute:
             continue

@@ -8,7 +8,7 @@ set -eu
 kernel=$(uname -r)
 # DKMS wants kernel-devel-matched. Left to itself, dnf takes the newest and with it half
 # of a newer kernel, without its graphics driver, which the next start would then use.
-if ! rpm -q "kernel-devel-matched-$kernel" > /dev/null; then
+if ! rpm -q "kernel-devel-$kernel" kernel-devel-matched > /dev/null; then
   # Fedora's mirrors keep only the newest kernel. Its build archive keeps them all.
   version=${kernel%%-*} release=${kernel#*-} arch=${kernel##*.}
   archive=https://kojipkgs.fedoraproject.org/packages/kernel/$version/${release%.*}/$arch

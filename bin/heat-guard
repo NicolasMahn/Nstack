@@ -162,8 +162,8 @@ def fans():
 
 
 def warn_unprotected():
-    print("cool-guard is not running: the CPU is back on its factory temperature limit", flush=True)
-    subprocess.run(["notify-send", "--urgency=critical", "Heat protection is off",
+    print("cool-guard is failing: the temperature limit or the fan curve may be at factory", flush=True)
+    subprocess.run(["notify-send", "--urgency=critical", "Heat protection is failing",
                     "The PC can shut itself off from heat again. Ask an agent to check cool-guard."], check=False)
 
 
@@ -388,7 +388,7 @@ def status():
     parts = [("power saver", "heat-guard" in holds), (f"GPU capped at {clock} MHz", clock), ("CPU capped", capped)]
     doing = ", ".join(text for text, active in parts if active) or "normal"
     print(f"Guard {doing if running else 'not running'}")
-    print("CPU temperature limit " + ("lowered by cool-guard" if cool_guard_runs() else "at factory: cool-guard is NOT running"))
+    print("CPU temperature limit " + ("lowered by cool-guard" if cool_guard_runs() else "may be at factory: cool-guard is failing, see journalctl -u cool-guard"))
     print(f"Fans {fans() or 'unknown'} rpm")
 
     reasons = subprocess.run(["journalctl", "--dmesg", "--boot", "--output", "cat",
