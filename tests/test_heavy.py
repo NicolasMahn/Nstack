@@ -1,5 +1,6 @@
 """When a heavy job may start. Run: python3 -m unittest discover tests"""
 
+import json
 import os
 import subprocess
 import tempfile
@@ -81,6 +82,13 @@ class Gpu(unittest.TestCase):
         self.assertNotEqual(self.heavy("--change", second, "--gpu").returncode, 0)
         self.heavy("--change", first, "--threads", "0")
         self.assertEqual(self.heavy("--change", second, "--gpu").returncode, 0)
+
+    def test_a_gpu_reservation_that_ran_out_is_not_extended_over_another_job(self):
+        first = self.start("--threads", "1", "--gpu")
+        path, = Path(self.env["XDG_RUNTIME_DIR"]).glob("heavy-reservations/*.json")
+        path.write_text(json.dumps(json.loads(path.read_text()) | {"until": 0}))
+        self.start("--threads", "1", "--gpu")
+        self.assertNotEqual(self.heavy("--change", first, "--minutes", "30").returncode, 0)
 
 
 if __name__ == "__main__":

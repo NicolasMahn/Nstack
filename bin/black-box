@@ -94,6 +94,11 @@ def ask_for_investigation(webhook):
         return False
 
 
+def may_ask(now):
+    """A crash that came too soon after the last request waits. It is not dropped."""
+    return WAITING.exists() and not (ASKED.exists() and now - ASKED.stat().st_mtime < QUIET)
+
+
 def record():
     busy, heat = tool("busy"), tool("heat-guard")
     boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
@@ -105,12 +110,10 @@ def record():
         print(f"the PC crashed, its record is {crash}", flush=True)
     webhook = os.environ.get("T3CODE_CRASH_WEBHOOK")
     if crashes:
-        if not webhook:
-            print("not asking for an investigation: no webhook is set", flush=True)
-        elif ASKED.exists() and time.time() - ASKED.stat().st_mtime < QUIET:
-            print("not asking for an investigation: asked within the last hour", flush=True)
-        else:
+        if webhook:
             WAITING.touch()
+        else:
+            print("not asking for an investigation: no webhook is set", flush=True)
 
     def stop(*_):
         raise SystemExit(0)
@@ -124,7 +127,7 @@ def record():
             now = time.monotonic()
             if now >= names_at:  # asking podman is slow, and containers rarely change
                 names, names_at = busy.containers(), now + 60
-            if webhook and now >= ask_at and WAITING.exists():
+            if webhook and now >= ask_at and may_ask(time.time()):
                 ask_at = now + 30
                 if ask_for_investigation(webhook):
                     ASKED.touch()
@@ -139,8 +142,9 @@ def record():
             write(path, f"{heat.celsius(sensor):.0f} °C  {watts}  GPU {busy.gpu_percent()}%  "
                         f"fans {heat.fans() or '?'}  {programs}")
             time.sleep(max(0, EVERY - (time.monotonic() - now)))
-    finally:
+    except SystemExit:  # only a stop counts as normal, an error in here does not
         write(path, STOPPED)
+        raise
 
 
 if __name__ == "__main__":

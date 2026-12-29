@@ -15,7 +15,7 @@ fi
 # A path is reduced to its file name, so a key file is caught however its path is written.
 values=$({
   echo "$private_email"
-  cat "$HOME"/.config/*/account.env 2>/dev/null | sed -n 's/^[A-Z_]*=//p' | tr -d '"' | sed 's|.*/||'
+  cat "$HOME"/.config/*/account.env 2>/dev/null | sed -n 's/^[A-Z0-9_]*=//p' | tr -d '"' | sed 's|.*/||'
 } || true)
 
 added=$(git diff --cached -U0 | grep '^+' || true)

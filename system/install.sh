@@ -28,7 +28,6 @@ if [ "${1:-}" = --check ]; then
   exit
 fi
 
-"$here/install-cooling.sh"
 files | while read -r mode name path; do install -D -m "$mode" "$here/$name" "$path"; done
 
 # T3 Code needs a desktop. lock-after-autologin.service locks it right away.
@@ -40,4 +39,9 @@ fi
 restorecon -F /usr/local/bin/freeze-guard /usr/local/bin/cool-guard /etc/systemd/system/cool-guard.service /etc/systemd/system/freeze-guard.* /etc/systemd/system/wake-alarm.service /etc/systemd/system.conf.d/* /etc/tmpfiles.d/cpu-boost-off.conf "$gdm"
 systemd-tmpfiles --create /etc/tmpfiles.d/cpu-boost-off.conf
 systemctl daemon-reexec
-systemctl enable --now freeze-guard.timer wake-alarm.service cool-guard.service
+systemctl enable --now freeze-guard.timer wake-alarm.service
+
+# Last, because it needs the network and a compiler, and the rest works without it.
+"$here/install-cooling.sh"
+systemctl enable cool-guard.service
+systemctl restart cool-guard.service  # a running one keeps its old limit

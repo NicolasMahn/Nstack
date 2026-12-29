@@ -48,9 +48,9 @@ Several agent sessions and I use this PC at the same time, and no session sees w
 
 `heavy --threads N --minutes M <command>` reserves CPU for a heavy job, across all sessions. The PC has 32 threads. The defaults are 16 threads and 30 minutes; the most is 480 minutes. What I am running counts as taken. A job that does not fit is not started, unless `--wait` is given. A job started around `heavy` is invisible to the other sessions.
 
-`--gpu` reserves the GPU, for one job at a time. Local models, training and anything else that computes on the GPU needs it. With `--gpu` the default is 4 threads.
+`--gpu` reserves the GPU, for one job at a time. Anything you start that computes on the GPU needs it. Requests to the local model gateway do not. With `--gpu` the default is 4 threads.
 
-A reservation ends with its job or its time. After that the job counts by the CPU it really uses. `heavy --change ID` shrinks, extends or gives back a reservation. Other sessions plan around the number, so a reservation larger than the need blocks them for nothing.
+A reservation ends with its job or its time. After that the job counts by the CPU it really uses, and the GPU counts as free: extend in time. `heavy --change ID` shrinks, extends or gives back a reservation. Other sessions plan around the number, so a reservation larger than the need blocks them for nothing.
 
 `busy` shows what is using the PC and its GPU, and who reserved what. Each reservation carries the T3 thread id of its session, and that thread can be messaged. A message costs the other session a turn.
 

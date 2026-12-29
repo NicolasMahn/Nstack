@@ -150,12 +150,14 @@ def change(job_id, threads, minutes, gpu):
             job["threads"] = threads
             if threads == 0:
                 job["gpu"] = False
-        if gpu and not job.get("gpu", False) and gpu_reserved(jobs, now):
-            sys.exit("heavy: another job has reserved the GPU")
         if gpu is not None:
             job["gpu"] = gpu
         if minutes is not None:
             job["until"] = now + 60 * minutes
+        # Also when only the time is extended: another job may have taken the GPU since it ran out.
+        others = [other for other in jobs if other is not job]
+        if gpu_reserved([job], now) and gpu_reserved(others, now):
+            sys.exit("heavy: another job has reserved the GPU")
         # The job keeps its lock on this file, so it is rewritten in place.
         (REGISTRY / f"{job_id}.json").write_text(json.dumps(job))
         print("\n".join(describe([job], now)))

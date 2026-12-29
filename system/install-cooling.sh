@@ -6,13 +6,16 @@
 set -eu
 
 kernel=$(uname -r)
-if [ ! -d "/usr/src/kernels/$kernel" ]; then
-  # Fedora's mirrors keep only the newest kernel-devel. Its build archive keeps them all.
+# DKMS wants kernel-devel-matched. Left to itself, dnf takes the newest and with it half
+# of a newer kernel, without its graphics driver, which the next start would then use.
+if ! rpm -q "kernel-devel-matched-$kernel" > /dev/null; then
+  # Fedora's mirrors keep only the newest kernel. Its build archive keeps them all.
   version=${kernel%%-*} release=${kernel#*-} arch=${kernel##*.}
-  dnf -y install "kernel-devel-$kernel" ||
-    dnf -y install "https://kojipkgs.fedoraproject.org/packages/kernel/$version/${release%.*}/$arch/kernel-devel-$kernel.rpm"
+  archive=https://kojipkgs.fedoraproject.org/packages/kernel/$version/${release%.*}/$arch
+  dnf -y install "kernel-devel-$kernel" "kernel-devel-matched-$kernel" ||
+    dnf -y install "$archive/kernel-devel-$kernel.rpm" "$archive/kernel-devel-matched-$kernel.rpm"
 fi
-dnf -y install dkms gcc gcc-c++ make cmake git pciutils-devel elfutils-libelf-devel kernel-devel
+dnf -y install dkms gcc gcc-c++ make cmake git pciutils-devel elfutils-libelf-devel
 
 fetch() { # repository, commit, directory
   [ "$(git -C "$3" rev-parse HEAD 2>/dev/null)" = "$2" ] && return

@@ -9,8 +9,8 @@ The goal is that this crash cannot happen again. An explanation alone is not eno
 
 ## Evidence
 
-- `black-box crashes` lists the records. The newest shows the last seconds: temperature, power, GPU, and who was using what.
 - `~/.local/state/black-box/history.md` holds every earlier crash, what was believed, and what turned out wrong. Read it first.
+- `black-box crashes` lists the records. The newest shows the last seconds: temperature, power, GPU, and who was using what.
 - `journalctl -k -b | grep "reset reason"` is the CPU's own account of the last restart. "thermal limit" is heat. Without it, look at `freeze-guard` and the kernel log at the end of `journalctl -b -1`.
 - `heat-guard status`, and `journalctl -b -1 --user-unit heat-guard`.
 - `heavy` keeps no history. What a session ran is in the transcripts: `~/.claude/projects`, `~/.codex/sessions`, in UTC.
@@ -23,8 +23,8 @@ The goal is that this crash cannot happen again. An explanation alone is not eno
 
 ## Act
 
-Fix it at the strongest level that works: firmware or service first, then a check in a tool, a written rule last. Test on the running PC without risking other sessions' work. Open a pull request. Merging goes through `finalize`. If root is needed, ask with `request_secret`. If the cause is hardware, say so plainly and what to do about it.
+If the cause is not confirmed, do not build another guard for a guess. Record what is missing to confirm it. If it is the hardware, say so plainly and what to do about it.
+
+Otherwise fix it at the strongest level that works: firmware or service first, then a check in a tool, a written rule last. Test on the running PC without risking other sessions' work, and open a pull request.
 
 Add the crash to `history.md`: time, cause, how sure, what changed. Correct older entries that this crash disproves.
-
-Tell Nicolas in a few sentences: why, how sure, what now prevents it, what he has to do.
