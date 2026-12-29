@@ -1,0 +1,4 @@
+interface:
+  display_name: "Finalize"
+  short_description: "Prove and council-review a PR, merge fixes, hold additions Nicolas has not seen"
+  default_prompt: "Use $finalize to finish this. I am not watching this thread."

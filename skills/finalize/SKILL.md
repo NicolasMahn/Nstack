@@ -1,9 +1,9 @@
 ---
-name: finalize-feature
-description: Take the current work to a proven, council-reviewed pull request and merge it. Fixes merge on their own, visible ones too. Anything that adds to the product, or reworks a lot at once, merges if Nicolas has already seen it, and is otherwise finished and held for him with a before and after. Use when Nicolas says "finalize feature", "finalize this", "finalize and merge", or asks to finish work end to end.
+name: finalize
+description: Take the current work to a proven, council-reviewed pull request and merge it. Fixes merge on their own, visible ones too. Anything that adds to the product, or reworks a lot at once, merges if Nicolas has already seen it, and is otherwise finished and held for him with a before and after. Use when Nicolas says "finalize", "finalize this", "finalize and merge", or asks to finish work end to end.
 ---
 
-# Finalize feature
+# Finalize
 
 Nicolas is probably not watching. Own the work from where it is now to a merged PR, or to a finished PR that is held for his yes.
 

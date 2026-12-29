@@ -1,6 +1,6 @@
 # Nstack
 
-**Agent skills for getting work finished without watching it.** You say "finalize feature" and walk away. The agent tests the change, has three models from three companies review it, and merges it. It stops for you only when there is something a person should decide.
+**Agent skills for getting work finished without watching it.** You say "finalize" and walk away. The agent tests the change, has three models from three companies review it, and merges it. It stops for you only when there is something a person should decide.
 
 Works in Claude Code, Codex and Antigravity, and uses [T3 Code](https://github.com/pingdotgg/t3code) features where they exist. Largely inspired by [tstack](https://github.com/t3dotgg/tstack) by Theo Browne.
 
@@ -8,7 +8,7 @@ Works in Claude Code, Codex and Antigravity, and uses [T3 Code](https://github.c
 
 | Skill | Say | What it does |
 |---|---|---|
-| `finalize-feature` | "finalize feature" | Takes a change to a tested, reviewed pull request. Merges fixes, holds additions you have not seen. |
+| `finalize` | "finalize" | Takes a change to a tested, reviewed pull request. Merges fixes, holds additions you have not seen. |
 | `council-loop` | "council", "loop" | Three models from three companies review a change in rounds until all approve. |
 | `modernize` | "modernize" | Rebases an old pull request and says honestly whether it should still exist. This one is Theo's, almost unchanged. |
 | `catch-up` | "catch up" | Gets you back into an old thread: clears out work that is no longer needed, or brings it up to date and says where it stands. Theo's, fitted to this stack. |
@@ -21,11 +21,11 @@ Works in Claude Code, Codex and Antigravity, and uses [T3 Code](https://github.c
 
 A model is good at making a broken thing work. It is bad at deciding what a product should have. It finds a good reason for every addition, and a product gets worse one reasonable addition at a time.
 
-So `finalize-feature` splits work in two. A fix merges on its own, also a visible one, like a button that is too small to hit. Anything the product did not have before is built, tested and reviewed, and then held until you have seen it. If you already saw it working before you said "finalize feature", it merges too.
+So `finalize` splits work in two. A fix merges on its own, also a visible one, like a button that is too small to hit. Anything the product did not have before is built, tested and reviewed, and then held until you have seen it. If you already saw it working before you said "finalize", it merges too.
 
 ```mermaid
 flowchart TD
-    A["You: finalize feature"] --> B["Finish the change"]
+    A["You: finalize"] --> B["Finish the change"]
     B --> C["Prove it works"]
     C --> D["Council review: three models, three companies"]
     D --> E["Pull request, checks green"]

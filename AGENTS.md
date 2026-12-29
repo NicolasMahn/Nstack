@@ -40,7 +40,7 @@ When a mistake repeats or a boundary matters, prefer moving the guardrail up int
 
 # Git and GitHub
 
-Manage git and GitHub as you see fit: branch, commit, push, pull, and open pull requests. To merge, use the `finalize-feature` skill.
+Manage git and GitHub as you see fit: branch, commit, push, pull, and open pull requests. To merge, use the `finalize` skill.
 
 # Sharing this PC
 
