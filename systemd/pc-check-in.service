@@ -1,0 +1,20 @@
+[Unit]
+Description=PC check-in: lets Home Assistant start the PC again after it switched itself off
+
+# Home Assistant wakes the PC over the network once it has been silent for 15
+# minutes. The clock alarm in system/wake-alarm.service did not start it after the
+# heat shutdown on 2026-12-28. A normal shutdown says goodbye: the PC stays off.
+# HOME_ASSISTANT_PC_WEBHOOK is the address of the pc_check_in webhook. The network
+# connection needs 802-3-ethernet.wake-on-lan=magic (nmcli) to react to the signal.
+ConditionPathExists=%h/.config/home-assistant/account.env
+
+[Service]
+EnvironmentFile=%h/.config/home-assistant/account.env
+ExecStart=/bin/sh -c 'while :; do curl -fsS -m 10 -o /dev/null -d state=running "$HOME_ASSISTANT_PC_WEBHOOK"; sleep 60; done'
+# After the loop has ended, so that no check-in can follow the goodbye.
+ExecStopPost=curl -fsS -m 5 -o /dev/null -d state=stopping ${HOME_ASSISTANT_PC_WEBHOOK}
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

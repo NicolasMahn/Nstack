@@ -68,8 +68,8 @@ NORMAL, SAVER = Level(), Level(saver=True)
 # containers. session.slice is left out so the desktop stays usable.
 SLICES = ("app.slice", "local.slice", "user.slice")
 
-# In the balanced and performance profiles one busy thread is enough to read
-# 98 °C at 25 W: the chip speeds a core up until it is that hot. So heat only
+# With CPU boost, which system/cpu-boost-off.conf turns off, one busy thread is
+# enough to read 98 °C at 25 W in the balanced and performance profiles: the chip speeds a core up until it is that hot. So heat only
 # counts as trouble when the whole chip also draws real power. In power saver
 # that thread reads 50 °C, and heat alone means the cooler is not keeping up.
 HOT = 90  # °C
