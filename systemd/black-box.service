@@ -1,0 +1,15 @@
+[Unit]
+Description=Black box: records what the PC is doing and has each crash investigated
+
+[Service]
+# T3CODE_CRASH_WEBHOOK is the address of the "Crash review" task in T3 Code.
+# Without it crashes are still recorded, but nobody is asked to look.
+EnvironmentFile=-%h/.config/t3code/account.env
+ExecStart=%h/.local/bin/black-box
+Restart=always
+RestartSec=10
+# Outside the slices heat-guard caps, so it still records when the PC is hot.
+Slice=session.slice
+
+[Install]
+WantedBy=default.target

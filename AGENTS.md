@@ -48,9 +48,11 @@ Several agent sessions and I use this PC at the same time, and no session sees w
 
 `heavy --threads N --minutes M <command>` reserves CPU for a heavy job, across all sessions. The PC has 32 threads. The defaults are 16 threads and 30 minutes; the most is 480 minutes. What I am running counts as taken. A job that does not fit is not started, unless `--wait` is given. A job started around `heavy` is invisible to the other sessions.
 
-A reservation ends with its job or its time. After that the job counts by the CPU it really uses. `heavy --change ID` shrinks, extends or gives back a reservation. Other sessions plan around the number, so a reservation larger than the need blocks them for nothing.
+`--gpu` reserves the GPU, for one job at a time. Anything you start that computes on the GPU needs it. Requests to the local model gateway do not. With `--gpu` the default is 4 threads.
 
-`busy` shows what is using the PC and who reserved what. Each reservation carries the T3 thread id of its session, and that thread can be messaged. A message costs the other session a turn.
+A reservation ends with its job or its time. After that the job counts by the CPU it really uses, and the GPU counts as free: extend in time. `heavy --change ID` shrinks, extends or gives back a reservation. Other sessions plan around the number, so a reservation larger than the need blocks them for nothing.
+
+`busy` shows what is using the PC and its GPU, and who reserved what. Each reservation carries the T3 thread id of its session, and that thread can be messaged. A message costs the other session a turn.
 
 My old phone is the Android test device when it is plugged in (`adb devices`). An emulator is a heavy job; the phone is not. It locks after a restart: `phone-unlock` unlocks it. Its Bitwarden, Microsoft Authenticator and photoTAN apps are my backup second factor: never open them.
 
@@ -58,7 +60,7 @@ The phone belongs to one session at a time. Using `adb` claims it, until 10 minu
 
 A heavy job delays every other session. Work that is avoided frees the PC. Work that is throttled holds it longer.
 
-The `heat-guard` service handles heat. It slows the whole PC when it is hot under heavy load, and lets go once it has cooled. CPU boost is off to prevent heat shutdowns (`system/cpu-boost-off.conf`), so one busy thread reads about 54 °C. A steady 98 °C is a warning sign. I choose the power profile myself. `heat-guard status` says whether the last restart was a heat shutdown. I want to hear about one; it is no reason to stop working.
+The `cool-guard` service keeps the CPU at 85 °C or below through the CPU's own firmware and controls the fans. `heat-guard` is the second line: it slows the whole PC when it is hot under heavy load, and lets go once it has cooled. CPU boost is off to prevent heat shutdowns (`system/cpu-boost-off.conf`), so one busy thread reads about 54 °C. A reading above 90 °C means `cool-guard` is not working. I choose the power profile myself. The `black-box` service records what the PC is doing, and after an unexpected crash a thread starts by itself with the `crash-review` skill. `heat-guard status` says whether the last restart was a heat shutdown. I want to hear about one; it is no reason to stop working.
 
 A question to me stops the session until I answer. Questions about heat, heavy work and idle programs have cost me more time than the shutdowns did. An idle program takes no CPU. What you did not start is mine or another session's, and may be in use even when it looks idle.
 

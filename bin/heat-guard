@@ -17,6 +17,12 @@ Capping the CPU does nothing for a chip heated by its GPU: on 2026-12-23 a
 model kept it at 97 °C for hours while CPU jobs crawled at the tightest cap.
 Nothing is ever stopped, only slowed.
 
+This is the second line. The first is system/cool-guard, which lowers the limit in
+the CPU's own firmware. Slowing alone was not enough: on 2026-12-29 the PC shut off
+with every cap at its tightest, and again within 20 seconds of reading 46 °C.
+With cool-guard running the CPU stays near 85 °C and the steps here are rarely
+taken, so this also warns on the desktop when cool-guard is not running.
+
 Each step is undone once the CPU has cooled. Choosing a power profile by hand
 overrules the guard: it lets go of everything and stays out for ten minutes.
 
@@ -88,6 +94,9 @@ HOLD = 60
 # How long the guard stays out after a power profile was chosen by hand.
 ASIDE = 600
 
+# How long cool-guard gets to start after a boot before its absence is a warning.
+COOL_GUARD_GRACE = 180
+
 PROFILES = ("org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles")
 ENERGY = Path("/sys/class/powercap/intel-rapl:0/energy_uj")  # the whole chip, also on AMD
 
@@ -140,6 +149,22 @@ def sensor():
 
 def celsius(path):
     return int(path.read_text()) / 1000
+
+
+def cool_guard_runs():
+    return subprocess.run(["systemctl", "is-active", "--quiet", "cool-guard"], check=False).returncode == 0
+
+
+def fans():
+    """The speed of each fan, or an empty string without the fan driver."""
+    speeds = [path.read_text().strip() for path in sorted(Path("/sys/class/ec_su_axb35").glob("fan*/rpm"))]
+    return "/".join(speeds)
+
+
+def warn_unprotected():
+    print("cool-guard is failing: the temperature limit or the fan curve may be at factory", flush=True)
+    subprocess.run(["notify-send", "--urgency=critical", "Heat protection is failing",
+                    "The PC can shut itself off from heat again. Ask an agent to check cool-guard."], check=False)
 
 
 def joules():
@@ -295,6 +320,7 @@ def guard():
     level, since = NORMAL, time.monotonic()
     energy, measured = joules(), since
     report_at, aside_until = since + 60, 0
+    check_at, warned = since + COOL_GUARD_GRACE, False
     ticks = cpu_ticks()
     apply(NORMAL, saver, gpu)  # a guard that died while capping leaves its caps behind
     print(f"watching {path}", flush=True)
@@ -331,11 +357,19 @@ def guard():
                 print(f"{level} -> {reached} at {temps[-1]:.0f} °C", flush=True)
                 level, since = reached, now
 
+            if now >= check_at:
+                protected = cool_guard_runs()
+                if not protected and not warned:
+                    warn_unprotected()
+                warned, check_at = not protected, now + 60
+
             # One line a minute, so the journal shows the run-up to a shutdown.
             if now >= report_at:
                 power = f"{mean(watts):.0f} W, " if watts else ""
+                speeds = fans()
+                spin = f"fans {speeds} rpm, " if speeds else ""
                 doing = "standing aside" if now < aside_until else str(level)
-                print(f"{mean(temps):.0f} °C mean, {max(temps):.0f} °C max, {power}{doing}", flush=True)
+                print(f"{mean(temps):.0f} °C mean, {max(temps):.0f} °C max, {power}{spin}{doing}", flush=True)
                 report_at = now + 60
     finally:
         apply(NORMAL, saver, gpu)
@@ -354,6 +388,8 @@ def status():
     parts = [("power saver", "heat-guard" in holds), (f"GPU capped at {clock} MHz", clock), ("CPU capped", capped)]
     doing = ", ".join(text for text, active in parts if active) or "normal"
     print(f"Guard {doing if running else 'not running'}")
+    print("CPU temperature limit " + ("lowered by cool-guard" if cool_guard_runs() else "may be at factory: cool-guard is failing, see journalctl -u cool-guard"))
+    print(f"Fans {fans() or 'unknown'} rpm")
 
     reasons = subprocess.run(["journalctl", "--dmesg", "--boot", "--output", "cat",
                               "--grep", "Previous system reset reason"],

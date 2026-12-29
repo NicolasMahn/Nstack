@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reserves CPU threads for a heavy job, across every agent session on this PC.
+"""Reserves CPU threads and the GPU for a heavy job, across every agent session on this PC.
 
 Sessions cannot see each other. On 2026-12-13 three of them each started a
 heavy job, and the PC shut off from heat twice. A job started through here
@@ -7,17 +7,20 @@ says how many threads it keeps busy and for how long, and starts if that many
 are free. What is free is decided by what other jobs reserved and by what the
 PC is doing anyway, so a browser or a local model counts without being named.
 
+There is one GPU, and a busy one makes most of the heat this PC can make, so
+--gpu reserves all of it: one such job runs at a time.
+
 A reservation is a claim ahead of use, so it must not outlive the need. It
 ends with its job or when its time is up, whichever comes first, and its
 session can shrink it or give it back. A job whose time is up runs on and
 counts by the CPU it really uses, like everything else.
 
 Usage:
-  heavy [--threads N] [--minutes M] [--wait] <command> [arguments...]
-        N defaults to half the PC, M to 30, at most 480.
+  heavy [--threads N] [--gpu] [--minutes M] [--wait] <command> [arguments...]
+        N defaults to half the PC, or to 4 with --gpu. M defaults to 30, at most 480.
         A job that does not fit is not started (exit 75); --wait waits.
-  heavy --change ID [--threads N] [--minutes M]
-        --threads 0 gives the reservation back.
+  heavy --change ID [--threads N] [--minutes M] [--gpu | --no-gpu]
+        --threads 0 gives the reservation back, the GPU included.
   heavy --list
 """
 
@@ -33,6 +36,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 TOTAL = os.cpu_count()
+GPU_JOB_THREADS = 4  # a GPU job mostly waits for the GPU
 MINUTES, MOST_MINUTES = 30, 480
 DOES_NOT_FIT = 75  # EX_TEMPFAIL: try again later
 REGISTRY = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "heavy-reservations"
@@ -52,6 +56,11 @@ def fits(wanted, reserved, busy, total=TOTAL):
 
 def reserved(jobs, now):
     return sum(job["threads"] for job in jobs if job["until"] > now)
+
+
+def gpu_reserved(jobs, now):
+    # .get, because a job that was running before --gpu existed has no such field.
+    return any(job.get("gpu", False) for job in jobs if job["until"] > now)
 
 
 def busy_threads(seconds=1):
@@ -91,13 +100,14 @@ def describe(jobs, now):
     lines = []
     for job in sorted(jobs, key=lambda job: job["id"]):
         left = (job["until"] - now) / 60
-        claim = f"{job['threads']:>2} threads for {left:.0f} more min" if left > 0 else "time is up, counts by use"
+        gpu = " and the GPU" if job.get("gpu", False) else ""
+        claim = f"{job['threads']:>2} threads{gpu} for {left:.0f} more min" if left > 0 else "time is up, counts by use"
         session = f", session {job['session']}" if job["session"] else ""
         lines.append(f"  id {job['id']}  {claim}  {job['command']}  (in {job['where']}{session})")
     return lines
 
 
-def reserve(threads, minutes, command, wait):
+def reserve(threads, gpu, minutes, command, wait):
     """The job's reservation, an open and locked file, or None when it does not fit and may not wait."""
     told = False
     while True:
@@ -105,20 +115,22 @@ def reserve(threads, minutes, command, wait):
         with registry() as jobs:
             now = time.time()
             taken = reserved(jobs, now)
-            if fits(threads, taken, busy):
+            gpu_taken = gpu and gpu_reserved(jobs, now)
+            if fits(threads, taken, busy) and not gpu_taken:
                 mine = open(REGISTRY / f"{os.getpid()}.json", "w")
                 fcntl.flock(mine, fcntl.LOCK_EX)
-                json.dump({"id": os.getpid(), "threads": threads, "until": now + 60 * minutes,
+                json.dump({"id": os.getpid(), "threads": threads, "gpu": gpu, "until": now + 60 * minutes,
                            "command": " ".join(command)[:120], "where": os.getcwd(),
                            # Lets another session ask this one whether it still needs the threads.
                            "session": os.environ.get("T3CODE_THREAD_ID", "")}, mine)
                 mine.flush()
-                print(f"heavy: {threads} threads reserved for {minutes} min, id {os.getpid()}", file=sys.stderr)
+                print(f"heavy: {threads} threads{' and the GPU' if gpu else ''} reserved for {minutes} min, id {os.getpid()}", file=sys.stderr)
                 return mine
         if not told:
             free = max(TOTAL - round(max(taken, busy)), 0)
             lines = [f"heavy: {'waiting' if wait else 'not started'}: "
-                     f"{threads} threads wanted, {free} of {TOTAL} free", *describe(jobs, now)]
+                     f"{threads} threads wanted, {free} of {TOTAL} free"
+                     f"{', and the GPU is reserved' if gpu_taken else ''}", *describe(jobs, now)]
             if busy - taken >= 1:
                 lines.append(f"  about {busy - taken:.0f} busy without a reservation")
             print("\n".join(lines), file=sys.stderr, flush=True)
@@ -128,7 +140,7 @@ def reserve(threads, minutes, command, wait):
         time.sleep(2)
 
 
-def change(job_id, threads, minutes):
+def change(job_id, threads, minutes, gpu):
     with registry() as jobs:
         job = next((job for job in jobs if job["id"] == job_id), None)
         if job is None:
@@ -136,8 +148,16 @@ def change(job_id, threads, minutes):
         now = time.time()
         if threads is not None:
             job["threads"] = threads
+            if threads == 0:
+                job["gpu"] = False
+        if gpu is not None:
+            job["gpu"] = gpu
         if minutes is not None:
             job["until"] = now + 60 * minutes
+        # Also when only the time is extended: another job may have taken the GPU since it ran out.
+        others = [other for other in jobs if other is not job]
+        if gpu_reserved([job], now) and gpu_reserved(others, now):
+            sys.exit("heavy: another job has reserved the GPU")
         # The job keeps its lock on this file, so it is rewritten in place.
         (REGISTRY / f"{job_id}.json").write_text(json.dumps(job))
         print("\n".join(describe([job], now)))
@@ -156,6 +176,7 @@ def run(command):
 def main():
     parser = argparse.ArgumentParser(prog="heavy", usage=__doc__.split("Usage:")[1].rstrip())
     parser.add_argument("--threads", type=int)
+    parser.add_argument("--gpu", action=argparse.BooleanOptionalAction)
     parser.add_argument("--minutes", type=int)
     parser.add_argument("--wait", action="store_true")
     parser.add_argument("--change", type=int, metavar="ID")
@@ -170,16 +191,18 @@ def main():
     if options.list:
         with registry() as jobs:
             now = time.time()
-            print(f"Reserved through heavy: {reserved(jobs, now)} of {TOTAL} threads")
+            print(f"Reserved through heavy: {reserved(jobs, now)} of {TOTAL} threads"
+                  f"{', and the GPU' if gpu_reserved(jobs, now) else ''}")
             print("\n".join(describe(jobs, now)), end="\n" if jobs else "")
         return 0
     if options.change is not None:
-        change(options.change, options.threads, options.minutes)
+        change(options.change, options.threads, options.minutes, options.gpu)
         return 0
     if not options.command:
         parser.error("no command given")
 
-    mine = reserve(options.threads or TOTAL // 2, options.minutes or MINUTES, options.command, options.wait)
+    threads = options.threads or (GPU_JOB_THREADS if options.gpu else TOTAL // 2)
+    mine = reserve(threads, bool(options.gpu), options.minutes or MINUTES, options.command, options.wait)
     if mine is None:
         return DOES_NOT_FIT
     try:

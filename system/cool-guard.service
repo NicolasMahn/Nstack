@@ -1,0 +1,11 @@
+[Unit]
+Description=Cool guard: lowers the CPU's own temperature limit and runs the fans earlier
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/local/bin/cool-guard
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
