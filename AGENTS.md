@@ -58,7 +58,7 @@ The phone belongs to one session at a time. Using `adb` claims it, until 10 minu
 
 A heavy job delays every other session. Work that is avoided frees the PC. Work that is throttled holds it longer.
 
-The `heat-guard` service handles heat. It slows the whole PC when it is hot under heavy load, and lets go once it has cooled. CPU boost is off to prevent heat shutdowns (`system/cpu-boost-off.conf`), so one busy thread reads about 54 °C. A steady 98 °C is a warning sign. I choose the power profile myself. `heat-guard status` says whether the last restart was a heat shutdown. I want to hear about one; it is no reason to stop working.
+The `cool-guard` service keeps the CPU at 85 °C or below through the CPU's own firmware and controls the fans. `heat-guard` is the second line: it slows the whole PC when it is hot under heavy load, and lets go once it has cooled. CPU boost is off to prevent heat shutdowns (`system/cpu-boost-off.conf`), so one busy thread reads about 54 °C. A reading above 90 °C means `cool-guard` is not working. I choose the power profile myself. `heat-guard status` says whether the last restart was a heat shutdown. I want to hear about one; it is no reason to stop working.
 
 A question to me stops the session until I answer. Questions about heat, heavy work and idle programs have cost me more time than the shutdowns did. An idle program takes no CPU. What you did not start is mine or another session's, and may be in use even when it looks idle.
 

@@ -1,0 +1,29 @@
+#!/bin/sh
+# Cools earlier than the factory settings do, below the point where the CPU cuts the power.
+# heat-guard averages over seconds, and on 2026-12-29 the chip went from 46 °C to the
+# cutoff in about 20. The firmware's own limit acts at once.
+set -eu
+
+# °C. The factory limit is close to 100, which leaves no room for a hot spot.
+LIMIT=85
+# °C at which each fan goes to 20, 40, 60, 80 and 100%. Never below 40%, so a fan
+# cannot sit still while the chip heats up. 100% is never asked for: on this board
+# the fans have been seen to collapse there, while they hold their speed at 80%.
+UP=0,0,60,70,100
+DOWN=0,0,50,62,99
+
+modprobe ec_su_axb35
+modprobe ryzen_smu
+
+# The firmware forgets both when its power mode changes, so they are set again and again.
+while :; do
+  for fan in /sys/class/ec_su_axb35/fan*; do
+    if [ "$(cat "$fan/mode")" != curve ] || [ "$(cat "$fan/rampup_curve")" != "$UP" ]; then
+      echo "$UP" > "$fan/rampup_curve"
+      echo "$DOWN" > "$fan/rampdown_curve"
+      echo curve > "$fan/mode"
+    fi
+  done
+  /usr/local/sbin/ryzenadj --tctl-temp="$LIMIT" > /dev/null
+  sleep 20
+done
