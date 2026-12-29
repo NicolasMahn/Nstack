@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Records what this PC is doing, and has each unexpected crash investigated.
+
+When the PC loses power, nothing is left to say who was using it in the last
+seconds. After the heat shutdown on 2026-12-29 that had to be pieced together from
+the logs of every session. So this writes a line every few seconds: temperature,
+power, fans, GPU, and the programs using the most.
+
+A normal shutdown ends the record with a line that says so. When the PC starts and
+the last record has no such line, the PC crashed. The record is kept, and T3 Code
+is asked to start a thread that investigates it (skills/crash-review).
+
+Usage:
+  black-box          record (the black-box user service does this)
+  black-box crashes  the kept records of crashes, oldest first
+"""
+
+import json
+import os
+import signal
+import sys
+import time
+import urllib.error
+import urllib.request
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+from pathlib import Path
+
+FOLDER = Path.home() / ".local" / "state" / "black-box"
+STOPPED = "stopped normally"
+EVERY = 5  # seconds between lines
+TOP = 5  # programs in a line
+MOST = 2_000_000  # bytes, a few hours; then the older half is dropped
+KEPT = 20  # records of crashes
+# A PC that crashes again and again must not start an investigation each time.
+QUIET = 3600  # seconds
+ASKED = FOLDER / "last-asked"
+WAITING = FOLDER / "not-yet-asked"  # a file, so a restart of this service does not forget a crash
+
+
+def tool(name):
+    """Another tool from this folder, as a module."""
+    loader = SourceFileLoader(name.replace("-", "_"), str(Path(__file__).resolve().parent / name))
+    module = module_from_spec(spec_from_loader(loader.name, loader))
+    loader.exec_module(module)
+    return module
+
+
+def ended_normally(record):
+    lines = record.splitlines()
+    # Without a line there is nothing to investigate.
+    return not lines or lines[-1].endswith(STOPPED)
+
+
+def keep_crashes(folder, boot):
+    """Move the records of earlier boots out of the way. Returns the crashes among them."""
+    crashes = []
+    for path in folder.glob("boot-*.log"):
+        if path.name == f"boot-{boot}.log":
+            continue
+        if ended_normally(path.read_text(errors="replace")):
+            path.unlink()
+        else:
+            when = time.strftime("%Y-%m-%dT%H-%M-%S", time.localtime(path.stat().st_mtime))
+            crashes.append(path.rename(folder / f"crash-{when}.log"))
+    for old in sorted(folder.glob("crash-*.log"))[:-KEPT]:
+        old.unlink()
+    return crashes
+
+
+def write(path, text):
+    """Append a line that survives a power cut."""
+    if path.exists() and path.stat().st_size > MOST:
+        lines = path.read_text(errors="replace").splitlines(keepends=True)
+        shorter = path.with_suffix(".partial")
+        shorter.write_text("".join(lines[len(lines) // 2:]))
+        shorter.replace(path)
+    with open(path, "a") as file:
+        file.write(f"{time.strftime('%H:%M:%S')} {text}\n")
+        file.flush()
+        os.fsync(file.fileno())
+
+
+def ask_for_investigation(webhook):
+    """True when T3 Code took the request. It says nothing about the PC, only that there was a crash."""
+    request = urllib.request.Request(webhook, json.dumps({"event": "crash"}).encode(),
+                                     # The relay refuses Python's default name.
+                                     {"Content-Type": "application/json", "User-Agent": "black-box"})
+    try:
+        with urllib.request.urlopen(request, timeout=10) as reply:
+            return reply.status < 300
+    except (urllib.error.URLError, OSError) as error:
+        print(f"T3 Code did not take the request, trying again: {error}", flush=True)
+        return False
+
+
+def record():
+    busy, heat = tool("busy"), tool("heat-guard")
+    boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    FOLDER.mkdir(parents=True, exist_ok=True)
+    path = FOLDER / f"boot-{boot}.log"
+
+    crashes = keep_crashes(FOLDER, boot)
+    for crash in crashes:
+        print(f"the PC crashed, its record is {crash}", flush=True)
+    webhook = os.environ.get("T3CODE_CRASH_WEBHOOK")
+    if crashes:
+        if not webhook:
+            print("not asking for an investigation: no webhook is set", flush=True)
+        elif ASKED.exists() and time.time() - ASKED.stat().st_mtime < QUIET:
+            print("not asking for an investigation: asked within the last hour", flush=True)
+        else:
+            WAITING.touch()
+
+    def stop(*_):
+        raise SystemExit(0)
+
+    signal.signal(signal.SIGTERM, stop)
+    sensor = heat.sensor()
+    names, names_at, ask_at = {}, 0, 0
+    joules, measured = heat.joules(), time.monotonic()
+    try:
+        while True:
+            now = time.monotonic()
+            if now >= names_at:  # asking podman is slow, and containers rarely change
+                names, names_at = busy.containers(), now + 60
+            if webhook and now >= ask_at and WAITING.exists():
+                ask_at = now + 30
+                if ask_for_investigation(webhook):
+                    ASKED.touch()
+                    WAITING.unlink()
+            using = sorted(busy.uses(names), key=lambda use: (use.compute, use.cpu + use.gpu), reverse=True)[:TOP]
+            before, joules = joules, heat.joules()
+            since, measured = measured, time.monotonic()
+            # The counter wraps, and cannot be read without system/ installed.
+            watts = f"{(joules - before) / (measured - since):.0f} W" if before and joules and joules >= before else "? W"
+            programs = "; ".join(f"{use.cpu:.0f}% CPU {'GPU compute' if use.compute else f'{use.gpu:.0f}% GPU'} "
+                                 f"{use.what} ({use.who})" for use in using)
+            write(path, f"{heat.celsius(sensor):.0f} °C  {watts}  GPU {busy.gpu_percent()}%  "
+                        f"fans {heat.fans() or '?'}  {programs}")
+            time.sleep(max(0, EVERY - (time.monotonic() - now)))
+    finally:
+        write(path, STOPPED)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["crashes"]:
+        print("\n".join(map(str, sorted(FOLDER.glob("crash-*.log")))) or "none")
+    elif not sys.argv[1:]:
+        record()
+    else:
+        sys.exit(__doc__)

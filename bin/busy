@@ -3,9 +3,9 @@
 
 No agent session can see what the others started. On 2026-12-13 an emulator
 nobody was using sat next to three heavy jobs, and nobody knew. This lists
-every program, container and app that holds real memory or CPU time, how long
+every program, container and app that holds real memory, CPU time or the GPU, how long
 it has been running, and where it was started. Below that it lists the
-threads sessions have reserved through `heavy`, and who has the test phone.
+threads and the GPU that sessions have reserved through `heavy`, and who has the test phone.
 
 Usage: busy
 """
@@ -17,10 +17,12 @@ import sys
 import time
 from collections import defaultdict
 from pathlib import Path
+from typing import NamedTuple
 
 # Smaller things are not worth closing.
 MEMORY = 1.0  # GiB
 CPU = 25  # percent of one thread
+GPU = 5  # percent
 SAMPLE = 2  # seconds over which CPU use is measured
 
 TICKS = os.sysconf("SC_CLK_TCK")
@@ -53,6 +55,44 @@ def read(pid, name):
         return (Path("/proc") / str(pid) / name).read_bytes().decode(errors="replace")
     except OSError:
         return ""
+
+
+def gpu_clients():
+    """pid -> (seconds of GPU work so far, whether it can compute on the GPU).
+
+    The kernel counts the seconds of programs that draw. For compute, which is
+    how local models and training use the GPU, it only shows who has it open.
+    """
+    found = {}
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit():
+            continue
+        clients, compute = {}, False
+        try:
+            for file in (entry / "fd").iterdir():
+                device = os.readlink(file)
+                if device == "/dev/kfd":
+                    compute = True
+                elif device.startswith("/dev/dri/"):
+                    info = (entry / "fdinfo" / file.name).read_text()
+                    # A program can have the same client open more than once.
+                    client = re.search(r"drm-client-id:\s*(\d+)", info)
+                    clients[client and client[1]] = sum(map(int, re.findall(r"drm-engine-\w+:\s*(\d+) ns", info)))
+        except OSError:
+            continue  # not ours to look at, or it ended while we were reading
+        if clients or compute:
+            found[int(entry.name)] = (sum(clients.values()) / 1e9, compute)
+    return found
+
+
+def gpu_percent():
+    """How busy the whole GPU is, or None without one that says so."""
+    for path in Path("/sys/class/drm").glob("card[0-9]/device/gpu_busy_percent"):
+        try:
+            return int(path.read_text())
+        except OSError:
+            pass
+    return None
 
 
 def containers():
@@ -97,12 +137,27 @@ def duration(seconds):
     return f"{hours} h {minutes:02} min" if hours else f"{minutes} min"
 
 
-def main():
-    before, started = processes(), time.monotonic()
+class Use(NamedTuple):
+    memory: float  # GiB
+    cpu: float  # percent of one thread
+    gpu: float  # percent, without compute
+    compute: bool  # has the GPU open for compute
+    running: str
+    what: str
+    who: str
+
+    def __str__(self):
+        gpu = "compute" if self.compute else f"{self.gpu:.0f}%"
+        return (f"{self.memory:6.1f} G {self.cpu:5.0f}% {gpu:>8}  {self.running:<11}  {self.what}"
+                + (f"  ({self.who})" if self.who else ""))
+
+
+def uses(names):
+    """What uses this PC, measured over SAMPLE seconds. names comes from containers()."""
+    before, gpu_before, started = processes(), gpu_clients(), time.monotonic()
     time.sleep(SAMPLE)
-    after, elapsed = processes(), time.monotonic() - started
+    after, gpu_after, elapsed = processes(), gpu_clients(), time.monotonic() - started
     uptime = float(Path("/proc/uptime").read_text().split()[0])
-    names = containers()
 
     groups = defaultdict(list)
     for pid, (name, seconds, memory, start) in after.items():
@@ -111,10 +166,13 @@ def main():
         used = seconds - before[pid][1] if pid in before else 0
         groups[thing(pid, name, names)].append((memory, 100 * used / elapsed, start, pid, name))
 
-    rows = []
+    found = []
     for (what, who), members in groups.items():
         memory, cpu = sum(m[0] for m in members), sum(m[1] for m in members)
-        if memory < MEMORY and cpu < CPU:
+        pids = [m[3] for m in members if m[3] in gpu_after]
+        gpu = sum(100 * (gpu_after[pid][0] - gpu_before.get(pid, gpu_after[pid])[0]) / elapsed for pid in pids)
+        compute = any(gpu_after[pid][1] for pid in pids)
+        if memory < MEMORY and cpu < CPU and gpu < GPU and not compute:
             continue
         _, _, _, biggest, name = max(members)
         oldest = min(members, key=lambda m: m[2])
@@ -124,17 +182,23 @@ def main():
                 who += ", in " + os.readlink(f"/proc/{oldest[3]}/cwd").replace(HOME, "~")
             except OSError:
                 pass
-        rows.append((memory, cpu, duration(uptime - oldest[2]), what, who))
+        found.append(Use(memory, cpu, gpu, compute, duration(uptime - oldest[2]), what, who))
+    return found
 
+
+def main():
+    found = uses(containers())
     meminfo = dict(line.split(":") for line in Path("/proc/meminfo").read_text().splitlines())
     total, free = (int(meminfo[key].split()[0]) / 2**20 for key in ("MemTotal", "MemAvailable"))
-    busy = sum(row[1] for row in rows) / 100
+    busy = sum(use.cpu for use in found) / 100
+    gpu = gpu_percent()
     print(f"Memory: {total - free:.0f} of {total:.0f} GiB in use. "
-          f"CPU: about {busy:.0f} of {os.cpu_count()} threads busy.")
-    if rows:
-        print(f"{'MEMORY':>8} {'CPU':>6}  {'RUNNING':<11}  WHAT")
-    for memory, cpu, running, what, who in sorted(rows, reverse=True):
-        print(f"{memory:6.1f} G {cpu:5.0f}%  {running:<11}  {what}" + (f"  ({who})" if who else ""))
+          f"CPU: about {busy:.0f} of {os.cpu_count()} threads busy."
+          + (f" GPU: {gpu}% busy." if gpu is not None else ""))
+    if found:
+        print(f"{'MEMORY':>8} {'CPU':>6} {'GPU':>8}  {'RUNNING':<11}  WHAT")
+    for use in sorted(found, reverse=True):
+        print(use)
     sys.stdout.flush()
     subprocess.run(["heavy", "--list"], check=False)  # what sessions reserved for jobs that may still be starting
     subprocess.run(["phone"], check=False)
