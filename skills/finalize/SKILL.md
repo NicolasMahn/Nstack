@@ -64,6 +64,8 @@ Never take a device or emulator another session is using. A test that also fails
 
 Finish everything first: proof, council, PR, green checks. Do not stop earlier to ask whether he wants it. He can only judge it once he can see it.
 
+Leave nothing of a held change running on his PC. Whatever he uses there goes back to `main` before you end your turn, and a preview runs from a separate copy.
+
 Then end with a message that leads with the decision. In T3 Code, call `unwatch_pull_request` first.
 
 - What is new, in one or two plain sentences, from the user's side.

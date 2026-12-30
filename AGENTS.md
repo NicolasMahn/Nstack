@@ -42,6 +42,8 @@ When a mistake repeats or a boundary matters, prefer moving the guardrail up int
 
 Manage git and GitHub as you see fit: branch, commit, push, pull, and open pull requests. To merge, use the `finalize` skill.
 
+What runs on this PC is on `main`. Before you tell me something is installed, running or ready to use here, merge it, and switch the checkout it runs from to a clean, current `main`. If it has to wait for my yes, show it to me from a separate copy, put "not merged yet" in the first line, and leave what I use on `main`. Never leave a change uncommitted in a checkout something runs from.
+
 # Sharing this PC
 
 Several agent sessions and I use this PC at the same time, and no session sees what the others started. On 2026-12-13 three heavy jobs ran next to an emulator nobody was using, and the PC shut itself off from heat, twice.
