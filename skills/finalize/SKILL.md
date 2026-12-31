@@ -44,7 +44,7 @@ This request lets you do all of it without asking. That includes test methods a 
 3. **Prove it.** See "Proof".
 4. **Review it** with the `council-loop` skill, with the hold question added.
 5. **Open the PR**, after rebasing onto the latest default branch. Start the description with the problem in plain words, then what the change does, how you proved it, and whether the merge is held. Check it for secrets and private details. Not a draft.
-6. **Get the checks green.** Wait with one watcher, never a `sleep` or polling loop: `watch_pull_request` in T3 Code, `gh pr checks <pr> --watch --fail-fast` in the background elsewhere. Fix real failures and prove each fix. Rerun a suspected flake once. A check counts as required even where GitHub cannot enforce it.
+6. **Get the checks green.** Wait with one watcher, never a `sleep` or polling loop: `watch_pull_request` in T3 Code, `gh pr checks <pr> --watch --fail-fast` in the background elsewhere. Fix real failures and prove each fix. Rerun a suspected flake once. A check counts as required even where GitHub cannot enforce it. If the repo comments a test gap (changed lines no test reached), read it: add a test where the behavior matters, or say in the report why a line needs none. Never write a test only to reach a line.
 7. **Merge, or hold.** Right before a merge, fetch and check again: green, up to date with the default branch, and the council's approval covers the current diff. Merge the way the repo usually does, never with `--admin`. Then delete the branch and the worktree. For a hold, see "A held merge".
 
 Do not end your turn while checks are pending unless a watcher will wake you.
